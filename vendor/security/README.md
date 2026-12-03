@@ -43,5 +43,25 @@ and drops glob expansion. Source: `rimraf-2-compat/`. Rebuild with
 `npm pack ./vendor/security/rimraf-2-compat --pack-destination vendor/security`;
 archive SHA-256 `1e67ce92a0029eab59cb0612a6332658dd1d946b4448853846e4aa7284207339`.
 
-The CLI's own rimraf 6 is overridden to glob 14.0.3 (minimatch 11) for
-GHSA-3g3m-2fjr-6pw4. Remove the shim when fstream/temp drop rimraf 2.
+The CLI's own rimraf 6 is overridden to glob 14.0.7 (minimatch 11) for
+GHSA-3g3m-2fjr-6pw4 and GHSA-qxr8-q827-836c. Remove the shim when fstream/temp
+drop rimraf 2.
+
+## Version overrides
+
+Other fixes come from official releases, pinned through `overrides` in
+`package.json` for `@webos-tools/cli` because the CLI or its dependencies still
+request vulnerable ranges:
+
+| Package | Pinned | Requested by | Advisories |
+|---|---|---|---|
+| `tar` | 8.1.0 | `@webos-tools/cli` ^7.5.22 | node-tar symlink, PAX header and resource-exhaustion advisories (fixed after 8.0.1) |
+| `terser` | 5.51.4 | `@webos-tools/cli` 5.48.0 | GHSA-6jpm-p5cq-9q44 |
+| `cross-spawn` | 7.1.2 | `execa` ^7.0.3 | GHSA-ghv9-86vm-4v8m |
+| `minimatch` | 11.0.10 | `glob` ^11.0.5 | GHSA-cf2h-pxjq-68xw, GHSA-c859-jr93-m5j4, GHSA-hqmv-qgp3-jx75 |
+| `glob` | 14.0.7 | `rimraf` ^13.0.3 | GHSA-3g3m-2fjr-6pw4, GHSA-qxr8-q827-836c |
+
+`tar` 8 is a major version above the CLI's range; `npm run package` was checked
+to produce a valid IPK with it. `test-build-deps.cjs` reads the expected glob
+version from the override. Drop an override once its requester asks for a fixed
+version itself.
