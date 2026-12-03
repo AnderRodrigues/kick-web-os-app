@@ -32,14 +32,14 @@ npm test
 npm run package
 ```
 
-O resultado é `dist/com.anderrodrigues.kick_0.9.1_all.ipk`, com o app (`com.anderrodrigues.kick`) e o serviço (`com.anderrodrigues.kick.service`), que precisam ser instalados juntos. O CI também gera o IPK e, quando existe `docs/releases/<versão>.md`, publica uma release com o arquivo e o `SHA256SUMS`. Se a primeira linha desse arquivo for um título (`# Correção na reconexão`), a release se chama `v<versão> — Correção na reconexão` e o restante vira a descrição; sem título, ela se chama `v<versão> — Stream para Kick`.
+O resultado é `dist/com.anderrodrigues.kick_<versão>_all.ipk`, com o app (`com.anderrodrigues.kick`) e o serviço (`com.anderrodrigues.kick.service`), que precisam ser instalados juntos. O CI também gera o IPK e, quando existe `docs/releases/<versão>.md`, publica uma release com o arquivo e o `SHA256SUMS`. Se a primeira linha desse arquivo for um título (`# Correção na reconexão`), a release se chama `v<versão> — Correção na reconexão` e o restante vira a descrição; sem título, ela se chama `v<versão> — Stream para Kick`.
 
 ## Instalar na TV
 
 Ative o Developer Mode na TV e instale o IPK com o [webOS Dev Manager](https://github.com/webosbrew/dev-manager-desktop) ou com o `ares-install` do webOS CLI (já incluído nas dependências de desenvolvimento):
 
 ```sh
-npx ares-install --device <nome-da-tv> dist/com.anderrodrigues.kick_0.9.1_all.ipk
+npx ares-install --device <nome-da-tv> dist/com.anderrodrigues.kick_<versão>_all.ipk
 ```
 
 Atualizações usam o mesmo comando; como o ID do app não muda, favoritos e histórico são mantidos. Guarde o IPK anterior para poder voltar de versão.
