@@ -24,7 +24,7 @@ const fs = require('node:fs');
 const appManifest=JSON.parse(fs.readFileSync('app/appinfo.json','utf8'));
 const appVersion=appManifest.version;
 const serviceId=appManifest.id+'.service';
-assert.equal(appManifest.id,'com.jakubjirak');
+assert.equal(appManifest.id,'com.anderrodrigues.kick');
 const serviceManifest=JSON.parse(fs.readFileSync('service/services.json','utf8'));
 assert.equal(serviceManifest.id,serviceId);
 assert.deepEqual(serviceManifest.services.map(s=>s.name),[serviceId]);
@@ -545,7 +545,7 @@ node().duration=300;node().handlers.durationchange();assert.match(elements['jump
 console.log('Long replay jumps: passed (preview/confirm/cancel, validation, clamping, paused seeks and suspend/live guards).');
 
 // Updates are viewer initiated, bounded, plain-text and tied to the official repository.
-boot(undefined,'ok','en-US');click('about-button');assert.match(elements['installed-version'].textContent,/0\.9\.0/);assert.equal(document.activeElement,elements['about-back']);
+boot(undefined,'ok','en-US');click('about-button');assert.ok(elements['installed-version'].textContent.includes(appVersion));assert.equal(document.activeElement,elements['about-back']);
 assert.match(elements['install-guide'].textContent,/Dev Manager/);assert.match(elements['checksum-guide'].textContent,/not.*signature/i);
 console.log('About screen: passed (installed version, install guidance, no update check).');
 
@@ -939,7 +939,7 @@ async function testService() {
     if(transport==='wait')waiting.push(deliver);else queueMicrotask(deliver);
     return req;
   }};
-  function Service(name){assert.equal(name,'com.jakubjirak.service');this.register=(name,fn)=>{handlers[name]=fn;};}
+  function Service(name){assert.equal(name,'com.anderrodrigues.kick.service');this.register=(name,fn)=>{handlers[name]=fn;};}
   https.Agent=class extends require('node:https').Agent{constructor(options){super(options);agents.push(options);}};
   const serviceContext=vm.createContext({Date:{now:()=>serviceNow},require(name){if(name==='https')return https;if(name==='zlib')return require('node:zlib');if(name==='webos-service')return Service;throw Error('Unexpected dependency: '+name);},Promise,Buffer,
     setTimeout(fn,ms){assert.equal(ms,12000);const id={};serviceTimers.set(id,fn);return id;},clearTimeout(id){serviceTimers.delete(id);}});

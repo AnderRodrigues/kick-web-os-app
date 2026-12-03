@@ -252,7 +252,7 @@ if (typeof document !== 'undefined') (function () {
       };
       // The service may need a search, a retry without spaces and a direct lookup (12 s each).
       kickTimer = setTimeout(function () { finish(null); }, 40000);
-      kickRequest.call('luna://com.jakubjirak.service/search', JSON.stringify({ query: query }));
+      kickRequest.call('luna://com.anderrodrigues.kick.service/search', JSON.stringify({ query: query }));
     } catch (e) { finish({ errorText: t('service_unavailable') }); }
   }
   function filteredVideos() {
@@ -506,7 +506,7 @@ if (typeof document !== 'undefined') (function () {
         finish(data);
       };
       work.timer = setTimeout(function () { finish(null); }, 18000);
-      try { bridge.call('luna://com.jakubjirak.service/replay', JSON.stringify({ channel: row.parts[0], id: row.parts[1], background: true })); }
+      try { bridge.call('luna://com.anderrodrigues.kick.service/replay', JSON.stringify({ channel: row.parts[0], id: row.parts[1], background: true })); }
       catch (e) { finish(null); }
     }
     worker(); worker();
@@ -661,7 +661,7 @@ if (typeof document !== 'undefined') (function () {
         finish(data);
       };
       recentTimer = setTimeout(function () { finish(null); }, 40000);
-      recentRequest.call('luna://com.jakubjirak.service/statuses', JSON.stringify({ channels: names }));
+      recentRequest.call('luna://com.anderrodrigues.kick.service/statuses', JSON.stringify({ channels: names }));
     } catch (e) { finish(null); }
   }
   function saveRecents() {
@@ -714,7 +714,7 @@ if (typeof document !== 'undefined') (function () {
       cancelRequest();
       callback({ errorText: t('no_response') });
     }, 18000);
-    try { request.call('luna://com.jakubjirak.service/' + method, JSON.stringify(payload)); }
+    try { request.call('luna://com.anderrodrigues.kick.service/' + method, JSON.stringify(payload)); }
     catch (e) {
       cancelRequest();
       callback({ errorText: t('service_unavailable') });
