@@ -545,20 +545,9 @@ node().duration=300;node().handlers.durationchange();assert.match(elements['jump
 console.log('Long replay jumps: passed (preview/confirm/cancel, validation, clamping, paused seeks and suspend/live guards).');
 
 // Updates are viewer initiated, bounded, plain-text and tied to the official repository.
-const updateStore={data:{},getItem(k){return this.data[k]||null;},setItem(k,v){this.data[k]=v;}};
-function updateReply(version='0.10.0',extra={}){bridges.at(-1).onservicecallback(JSON.stringify({returnValue:true,release:{version,url:'https://github.com/AnderRodrigues/kick-web-os-app/releases/tag/v'+version,notes:'<script>plain notes</script>',checkedAt:clock,...extra}}));}
-boot(updateStore,'ok','en-US');const startupRequests=bridges.length;click('about-button');assert.equal(bridges.length,startupRequests,'Opening About must not automatically check');
-click('check-updates');assert.ok(bridges.at(-1).uri.endsWith('/updates'));updateReply();assert.match(elements['update-status'].textContent,/available/i);
-const cachedUpdateCalls=bridges.length;click('check-updates');assert.equal(bridges.length,cachedUpdateCalls,'Fresh saved metadata suppresses checks across service idle exits');
-assert.equal(elements['release-notes'].textContent,'<script>plain notes</script>');assert.match(elements['install-guide'].textContent,/Dev Manager/);assert.match(elements['checksum-guide'].textContent,/not.*signature/i);
-advance(21600001);click('check-updates');updateReply('0.7.5');assert.match(elements['update-status'].textContent,/newer.*stable/i);
-advance(21600001);click('check-updates');updateReply(appVersion);assert.match(elements['update-status'].textContent,/current/i);
-advance(21600001);click('check-updates');updateReply('0.9.0',{url:'https://evil.test/updates'});assert.match(elements['update-status'].textContent,/unavailable/i);assert.ok(!elements['release-url'].textContent.includes('evil'));
-advance(60001);click('check-updates');const obsoleteUpdate=bridges.at(-1);key(461);assert.equal(obsoleteUpdate.cancelled,true);obsoleteUpdate.onservicecallback(JSON.stringify({returnValue:true,release:{version:'99.0.0'}}));assert.equal(elements.home.hidden,false);click('about-button');assert.equal(elements['check-updates'].disabled,false,'Cancelled check can be retried after reopening About');
-boot(updateStore,'ok','en-US',false,clock);click('about-button');assert(elements['latest-version'].textContent.includes(appVersion));const offlineUpdates=bridges.length;click('check-updates');assert.equal(bridges.length,offlineUpdates);assert.match(elements['update-status'].textContent,/unavailable/i);
-navigator.onLine=true;click('check-updates');bridges.at(-1).onservicecallback(JSON.stringify({returnValue:false,retryAt:clock+21600000}));
-boot(updateStore,'ok','en-US',true,clock+6001);click('about-button');click('check-updates');assert.equal(bridges.length,0,'Rate-limit backoff survives app/service recreation');
-console.log('Updates UI: passed (viewer initiation, semantic status, safe notes/links, offline cache and cancellation).');
+boot(undefined,'ok','en-US');click('about-button');assert.match(elements['installed-version'].textContent,/0\.9\.0/);assert.equal(document.activeElement,elements['about-back']);
+assert.match(elements['install-guide'].textContent,/Dev Manager/);assert.match(elements['checksum-guide'].textContent,/not.*signature/i);
+console.log('About screen: passed (installed version, install guidance, no update check).');
 
 // Accessibility preferences persist, survive unavailable storage and retain remote focus.
 const accessibleStore={data:{},getItem(k){return this.data[k]||null;},setItem(k,v){this.data[k]=v;}};
@@ -914,7 +903,7 @@ console.log('Localization: passed ('+i18n.languages.length+' languages, key cove
 
 async function testService() {
   const {EventEmitter}=require('node:events');
-  let serviceNow=1000000, releases=[], latestRelease=null;
+  let serviceNow=1000000;
   let handlers={}, calls=[], replies=[], status=200, transport='ok', waiting=[], aborted=0, agents=[], resets={};
   let searchIndex={};const searchBody=query=>Object.prototype.hasOwnProperty.call(searchIndex,query)?(typeof searchIndex[query]==='string'?searchIndex[query]:JSON.stringify(searchIndex[query])):JSON.stringify({channels:[],categories:[]});
   const settle=async(condition)=>{const until=Date.now()+5000;while(!condition()&&Date.now()<until)await new Promise(r=>setImmediate(r));assert.ok(condition(),'Reply arrived');};
@@ -944,7 +933,7 @@ async function testService() {
       if(transport==='response-error'){res.emit('error',Error('response failed'));return;}
       if(transport==='large'){res.emit('data','ž'.repeat(600000));res.emit('end');return;}
       if(transport==='invalid'){res.emit('data','null');res.emit('end');return;}
-      res.emit('data',options.hostname==='api.github.com'?JSON.stringify(options.path.endsWith('/latest')?latestRelease:releases):options.hostname==='kick.com' ? options.path.startsWith('/api/search?')?searchBody(decodeURIComponent(options.path.split('=')[1])):JSON.stringify(options.path.endsWith('/videos')?recordings:responseData) : playlist);res.emit('end');
+      res.emit('data',options.hostname==='kick.com' ? options.path.startsWith('/api/search?')?searchBody(decodeURIComponent(options.path.split('=')[1])):JSON.stringify(options.path.endsWith('/videos')?recordings:responseData) : playlist);res.emit('end');
     };
     if(transport==='wait')waiting.push(deliver);else queueMicrotask(deliver);
     return req;
@@ -1092,14 +1081,7 @@ async function testService() {
   assert.ok(replies.some(r=>r.video&&r.video.id==='selected-replay'));
 
   transport='ok';status=200;replies=[];
-  const release=(version,extra={})=>({tag_name:'v'+version,html_url:'https://github.com/AnderRodrigues/kick-web-os-app/releases/tag/v'+version,body:'Safe <b>notes</b>',draft:false,prerelease:false,...extra});
-  const checkUpdates=()=>handlers.updates({payload:{url:'https://evil.test'},respond(d){replies.push(d);}});
-  releases=Array.from({length:10},(_,i)=>release('1.0.'+i,{prerelease:true}));latestRelease=release('0.10.0');
-  checkUpdates();await new Promise(r=>setImmediate(r));assert.equal(replies[0].returnValue,true,'Latest stable is available behind ten newer prereleases');assert.equal(replies[0].release.version,'0.10.0');assert.equal(calls.at(-1).hostname,'api.github.com');assert.equal(calls.at(-1).path,'/repos/AnderRodrigues/kick-web-os-app/releases/latest');assert.ok(calls.at(-1).headers['User-Agent']);
-  const updateCalls=calls.length;replies=[];checkUpdates();await new Promise(r=>setImmediate(r));assert.equal(calls.length,updateCalls,'Fresh update metadata is cached');
-  serviceNow+=21600001;latestRelease={message:'bad data'};replies=[];checkUpdates();await new Promise(r=>setImmediate(r));assert.equal(replies[0].returnValue,false);
-  const negativeCalls=calls.length;checkUpdates();await new Promise(r=>setImmediate(r));assert.equal(calls.length,negativeCalls,'Malformed/rate-limited checks back off');
-  serviceNow+=60001;status=429;replies=[];checkUpdates();await new Promise(r=>setImmediate(r));assert.equal(replies[0].returnValue,false);status=200;
+  assert.equal(handlers.updates,undefined,'The service has no update check and never contacts GitHub');
   // Global search (#31): normalization, fixed endpoint, filtering, fallbacks and bounded identities.
   const search=async query=>{replies=[];handlers.search({payload:{query},respond(d){replies.push(d);}});await settle(()=>replies.length);return JSON.parse(JSON.stringify(replies[0]));};
   const hit=(slug,extra={})=>({slug,is_banned:false,isLive:false,user:{username:slug.toUpperCase(),bio:'x'.repeat(5000),profilePic:'https://files.kick.com/p.webp'},playback_url:live.url,verified:null,...extra});
