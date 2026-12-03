@@ -32,7 +32,7 @@ npm test
 npm run package
 ```
 
-O resultado é `dist/com.anderrodrigues.kick_0.9.1_all.ipk`, com o app (`com.anderrodrigues.kick`) e o serviço (`com.anderrodrigues.kick.service`), que precisam ser instalados juntos. O CI também gera o IPK e, quando existe `docs/releases/<versão>.md`, publica uma release com o arquivo e o `SHA256SUMS`.
+O resultado é `dist/com.anderrodrigues.kick_0.9.1_all.ipk`, com o app (`com.anderrodrigues.kick`) e o serviço (`com.anderrodrigues.kick.service`), que precisam ser instalados juntos. O CI também gera o IPK e, quando existe `docs/releases/<versão>.md`, publica uma release com o arquivo e o `SHA256SUMS`. Se a primeira linha desse arquivo for um título (`# Correção na reconexão`), a release se chama `v<versão> — Correção na reconexão` e o restante vira a descrição; sem título, ela se chama `v<versão> — Stream para Kick`.
 
 ## Instalar na TV
 

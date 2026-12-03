@@ -59,6 +59,15 @@ jobs:
           (cd dist && sha256sum "${names[@]}" > SHA256SUMS)
           assets=(dist/SHA256SUMS)
           for name in "${names[@]}"; do assets+=("dist/$name"); done
+          # A first line "# Title" names this release; the rest of the file is the description.
+          title="$tag — Stream para Kick"
+          body="$notes"
+          first=$(head -n 1 "$notes" | tr -d '\r')
+          if [[ "$first" =~ ^#[[:space:]]+(.*[^[:space:]])[[:space:]]*$ ]]; then
+            title="$tag — ${BASH_REMATCH[1]}"
+            body=$(mktemp)
+            tail -n +2 "$notes" | sed '/[^[:space:]]/,$!d' > "$body"
+          fi
           gh release create "$tag" "${assets[@]}" \
             --repo "$GITHUB_REPOSITORY" --target "$RELEASE_SHA" \
-            --title "$tag — Stream for Kick" --notes-file "$notes" --latest
+            --title "$title" --notes-file "$body" --latest
