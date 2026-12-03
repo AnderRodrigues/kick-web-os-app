@@ -312,7 +312,7 @@ if (typeof document !== 'undefined') (function () {
   }
   function validRelease(release) {
     return release && versionParts(release.version) && typeof release.url === 'string' &&
-      (release.url === 'https://github.com/JirakJ/kick-web-os-app/releases/tag/v' + release.version || release.url === 'https://github.com/JirakJ/kick-web-os-app/releases/tag/' + release.version) &&
+      (release.url === 'https://github.com/AnderRodrigues/kick-web-os-app/releases/tag/v' + release.version || release.url === 'https://github.com/AnderRodrigues/kick-web-os-app/releases/tag/' + release.version) &&
       typeof release.notes === 'string' && release.notes.length <= 2000 && typeof release.checkedAt === 'number' && isFinite(release.checkedAt) && release.checkedAt > 0 && release.checkedAt <= Date.now() + 60000;
   }
   function showRelease(cached) {

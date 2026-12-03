@@ -361,11 +361,11 @@ service.register('updates', function (message) {
   var now = Date.now();
   if (updateCache && now < updateCacheUntil) { respond(message, { returnValue: true, release: updateCache, cached: true }); return; }
   if (now < updateRetryAt) { respond(message, { returnValue: false, errorCode: 'updates_unavailable', retryAt: updateRetryAt }); return; }
-  getText('api.github.com', '/repos/JirakJ/kick-web-os-app/releases/latest').then(function (body) {
+  getText('api.github.com', '/repos/AnderRodrigues/kick-web-os-app/releases/latest').then(function (body) {
     // GitHub's stable-specific endpoint is independent of prerelease/pagination windows.
     var selected = JSON.parse(body);
     if (!selected || selected.draft !== false || selected.prerelease !== false || !versionParts(selected.tag_name) ||
-      selected.html_url !== 'https://github.com/JirakJ/kick-web-os-app/releases/tag/' + selected.tag_name) throw new Error('stable release');
+      selected.html_url !== 'https://github.com/AnderRodrigues/kick-web-os-app/releases/tag/' + selected.tag_name) throw new Error('stable release');
     updateCache = { version: selected.tag_name.replace(/^v/, ''), url: selected.html_url,
       notes: typeof selected.body === 'string' ? titleText(selected.body, '') : '', checkedAt: Date.now() };
     updateCacheUntil = Date.now() + 21600000; updateRetryAt = 0;

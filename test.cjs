@@ -546,7 +546,7 @@ console.log('Long replay jumps: passed (preview/confirm/cancel, validation, clam
 
 // Updates are viewer initiated, bounded, plain-text and tied to the official repository.
 const updateStore={data:{},getItem(k){return this.data[k]||null;},setItem(k,v){this.data[k]=v;}};
-function updateReply(version='0.10.0',extra={}){bridges.at(-1).onservicecallback(JSON.stringify({returnValue:true,release:{version,url:'https://github.com/JirakJ/kick-web-os-app/releases/tag/v'+version,notes:'<script>plain notes</script>',checkedAt:clock,...extra}}));}
+function updateReply(version='0.10.0',extra={}){bridges.at(-1).onservicecallback(JSON.stringify({returnValue:true,release:{version,url:'https://github.com/AnderRodrigues/kick-web-os-app/releases/tag/v'+version,notes:'<script>plain notes</script>',checkedAt:clock,...extra}}));}
 boot(updateStore,'ok','en-US');const startupRequests=bridges.length;click('about-button');assert.equal(bridges.length,startupRequests,'Opening About must not automatically check');
 click('check-updates');assert.ok(bridges.at(-1).uri.endsWith('/updates'));updateReply();assert.match(elements['update-status'].textContent,/available/i);
 const cachedUpdateCalls=bridges.length;click('check-updates');assert.equal(bridges.length,cachedUpdateCalls,'Fresh saved metadata suppresses checks across service idle exits');
@@ -1092,10 +1092,10 @@ async function testService() {
   assert.ok(replies.some(r=>r.video&&r.video.id==='selected-replay'));
 
   transport='ok';status=200;replies=[];
-  const release=(version,extra={})=>({tag_name:'v'+version,html_url:'https://github.com/JirakJ/kick-web-os-app/releases/tag/v'+version,body:'Safe <b>notes</b>',draft:false,prerelease:false,...extra});
+  const release=(version,extra={})=>({tag_name:'v'+version,html_url:'https://github.com/AnderRodrigues/kick-web-os-app/releases/tag/v'+version,body:'Safe <b>notes</b>',draft:false,prerelease:false,...extra});
   const checkUpdates=()=>handlers.updates({payload:{url:'https://evil.test'},respond(d){replies.push(d);}});
   releases=Array.from({length:10},(_,i)=>release('1.0.'+i,{prerelease:true}));latestRelease=release('0.10.0');
-  checkUpdates();await new Promise(r=>setImmediate(r));assert.equal(replies[0].returnValue,true,'Latest stable is available behind ten newer prereleases');assert.equal(replies[0].release.version,'0.10.0');assert.equal(calls.at(-1).hostname,'api.github.com');assert.equal(calls.at(-1).path,'/repos/JirakJ/kick-web-os-app/releases/latest');assert.ok(calls.at(-1).headers['User-Agent']);
+  checkUpdates();await new Promise(r=>setImmediate(r));assert.equal(replies[0].returnValue,true,'Latest stable is available behind ten newer prereleases');assert.equal(replies[0].release.version,'0.10.0');assert.equal(calls.at(-1).hostname,'api.github.com');assert.equal(calls.at(-1).path,'/repos/AnderRodrigues/kick-web-os-app/releases/latest');assert.ok(calls.at(-1).headers['User-Agent']);
   const updateCalls=calls.length;replies=[];checkUpdates();await new Promise(r=>setImmediate(r));assert.equal(calls.length,updateCalls,'Fresh update metadata is cached');
   serviceNow+=21600001;latestRelease={message:'bad data'};replies=[];checkUpdates();await new Promise(r=>setImmediate(r));assert.equal(replies[0].returnValue,false);
   const negativeCalls=calls.length;checkUpdates();await new Promise(r=>setImmediate(r));assert.equal(calls.length,negativeCalls,'Malformed/rate-limited checks back off');

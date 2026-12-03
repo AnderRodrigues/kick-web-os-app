@@ -1,12 +1,12 @@
 # Kick TV app for LG webOS
 
-[![CI](https://github.com/JirakJ/kick-web-os-app/actions/workflows/ci.yml/badge.svg)](https://github.com/JirakJ/kick-web-os-app/actions/workflows/ci.yml)
+[![CI](https://github.com/AnderRodrigues/kick-web-os-app/actions/workflows/ci.yml/badge.svg)](https://github.com/AnderRodrigues/kick-web-os-app/actions/workflows/ci.yml)
 
 An unofficial, chat-free Kick TV app for LG webOS smart TVs. Choose a channel and watch live streams or public video-on-demand (VOD) replays through the TV's native video player. The app and its small JavaScript service run on the TV; no computer or external proxy needs to stay on.
 
 The interface follows the TV's system language (Czech, Slovak, English, German, Polish, Spanish, Portuguese, French, Italian, Hungarian, Ukrainian, Russian and Turkish; other languages fall back to English) and uses Kick-inspired black and green styling.
 
-[Download the latest installable IPK](https://github.com/JirakJ/kick-web-os-app/releases/latest).
+[Download the latest installable IPK](https://github.com/AnderRodrigues/kick-web-os-app/releases/latest).
 
 **0.9.0 adds Search Kick**: find any public channel by part of its name, an `@name` or a channel link, then open its live stream and replays with the remote. Back now closes the TV's on-screen keyboard before it closes a dialog. The release workflow publishes the IPK and checksums only after every main-branch CI job succeeds. 0.9.0 has not yet been checked on a TV; see the [device audit](docs/production-audit.md) and the [hardware acceptance protocol](docs/hardware-acceptance.md) for remaining coverage.
 
