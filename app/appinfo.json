@@ -1,7 +1,7 @@
 {
-  "id": "com.jakubjirak",
-  "version": "0.9.0",
-  "vendor": "Jiri Jirak",
+  "id": "com.anderrodrigues.kick",
+  "version": "0.9.1",
+  "vendor": "AnderRodrigues",
   "type": "web",
   "main": "index.html",
   "title": "Stream for Kick",

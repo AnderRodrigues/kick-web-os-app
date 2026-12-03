@@ -1,5 +1,5 @@
 {
-  "id": "com.jakubjirak.service",
+  "id": "com.anderrodrigues.kick.service",
   "description": "Public Kick channel and replay information",
-  "services": [{ "name": "com.jakubjirak.service" }]
+  "services": [{ "name": "com.anderrodrigues.kick.service" }]
 }

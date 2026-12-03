@@ -244,10 +244,8 @@ footer > * { min-width: 0; max-width: 100%; }
 #jump-error { color: #ffb4b4; }
 
 #about { padding: 4vh 5vw; min-height: 100vh; }
-#about p, #release-notes { max-width: 70em; line-height: 1.5; }
-#release-notes { white-space: pre-wrap; font-family: inherit; }
+#about p { max-width: 70em; line-height: 1.5; }
 #about button { margin: 12px 20px 12px 0; }
-#update-cache-note { color: #c5cbd3; }
 
 /* App-only accessibility. No scaling transform: geometry and focus use the painted sizes. */
 [data-text-size="large"] body, [data-text-size="large"] input, [data-text-size="large"] button { font-size: 36px; }

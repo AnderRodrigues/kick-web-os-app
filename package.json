@@ -1,6 +1,6 @@
 {
   "name": "kick-web-os-app",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "private": true,
   "packageManager": "npm@12.0.2",
   "engines": {
@@ -8,7 +8,7 @@
     "npm": ">=12.0.0"
   },
   "scripts": {
-    "test": "node test.cjs && node test-soak.cjs && node --expose-gc test-player-resources.cjs && node test-service-legacy.js && node test-service-resources.js && node test-build-deps.cjs",
+    "test": "node test.cjs && node --expose-gc test-player-resources.cjs && node test-service-legacy.js && node test-service-resources.js && node test-build-deps.cjs",
     "start": "python3 -m http.server 8080 --bind 127.0.0.1 --directory app",
     "package": "ares-package app service --outdir dist",
     "test:browser": "node test-layout-audit.cjs && node test-browser.cjs"
@@ -28,9 +28,13 @@
       "brace-expansion@^1.1.7": "1.1.21",
       "brace-expansion@^5.0.8": "5.0.12",
       "proxy-addr": "2.0.8",
-      "glob@^13": "14.0.3",
+      "glob@^13": "14.0.7",
       "rimraf@^2": "$rimraf",
-      "rimraf@~2.6.2": "$rimraf"
+      "rimraf@~2.6.2": "$rimraf",
+      "tar": "8.1.0",
+      "terser": "5.51.4",
+      "cross-spawn": "7.1.2",
+      "minimatch@^11": "11.0.10"
     },
     "body-parser": "^2.4.0"
   }

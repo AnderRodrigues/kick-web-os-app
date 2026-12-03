@@ -91,7 +91,7 @@ const output='artifacts/browser';fs.mkdirSync(output,{recursive:true});for(const
     await page.setViewportSize(viewport.width===1280?{width:1920,height:1080}:{width:1280,height:720});await page.waitForTimeout(40);if(viewport.width===1280&&!large)assert.equal(await page.evaluate(()=>document.activeElement===document.querySelector('.recent-row button')),true,'A paginator hidden by growing capacity restores focus within its panel');await page.setViewportSize(viewport);await page.waitForTimeout(40);
     const resized=await page.evaluate(()=>{const e=document.getElementById('home-content');return{scroll:e.scrollHeight,height:e.clientHeight,focused:document.activeElement!==document.body&&document.activeElement.getClientRects().length>0};});assert(resized.scroll<=resized.height+1&&resized.focused,'Resize preserves visible focus and a fitted home');
    }
-   if(large&&(locale==='en'||locale==='de')){
+   if(large&&(locale==='en'||locale==='pt')){
     await page.addInitScript(()=>{window.fixtureStatusesUnavailable=true;});await page.reload();await page.waitForTimeout(60);
     const readable=await page.evaluate(()=>Array.from(document.querySelectorAll('.favorite-row button:first-child')).every(e=>e.firstChild.getBoundingClientRect().width>=e.clientWidth*.4));
     assert(readable,'Unavailable status preserves meaningful width for favorite channel names');
@@ -107,7 +107,7 @@ const output='artifacts/browser';fs.mkdirSync(output,{recursive:true});for(const
    if(locale==='en'&&viewport.width===1920&&!large&&high)await page.screenshot({path:`${output}/kick-search-${viewport.width}.png`});
    await page.keyboard.press('Escape');assert.equal(await page.evaluate(()=>document.getElementById('kick-search').hidden&&document.activeElement.id),'kick-search-open','Back closes search and restores focus');
    await page.click('#recordings');await page.waitForFunction(()=>document.querySelectorAll('#videos>button').length>0);await page.waitForTimeout(40);await audit('catalog');
-   if(locale==='de'&&large){
+   if(locale==='pt'&&large){
     await page.click('#catalog-back');await page.fill('#channel','abcdefghijklmnopqrstuvwxy');await page.click('#recordings');await page.waitForTimeout(60);
     const completeLong=await page.evaluate(()=>Array.from(document.querySelectorAll('#videos>button')).every(card=>{const b=card.getBoundingClientRect();return Array.from(card.querySelectorAll('.video-preview,.video-title,small')).every(e=>{const r=e.getBoundingClientRect();return r.top>=b.top&&r.bottom<=b.bottom&&(e.className!=='video-preview'||r.width>=b.width-8);});}));assert(completeLong,'A valid maximum-length channel keeps complete replay cards visible');
     await page.click('#catalog-back');await page.evaluate(()=>{window.fixtureReplayUnavailable=true;});await page.locator('.continue-row button').first().click();await page.waitForTimeout(100);
@@ -141,5 +141,5 @@ const output='artifacts/browser';fs.mkdirSync(output,{recursive:true});for(const
   }
  }finally{await browser.close();}
  fs.writeFileSync(`${output}/result.json`,JSON.stringify({checks,locales:i18n.languages,resolutions:['1280x720','1920x1080'],modes:['normal','high-contrast','large','large-high-contrast'],nativePlayback:false,voiceGuide:false},null,2)+'\n');
- console.log(`Browser accessibility/layout: ${checks} screens passed across 13 locales, 720p/1080p and all four size/contrast modes (native TV acceptance pending).`);
+ console.log(`Browser accessibility/layout: ${checks} screens passed across ${i18n.languages.length} locales, 720p/1080p and all four size/contrast modes (native TV acceptance pending).`);
 })().catch(error=>{console.error(error);process.exitCode=1;});

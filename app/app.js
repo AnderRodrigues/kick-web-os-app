@@ -43,8 +43,7 @@ if (typeof document !== 'undefined') (function () {
   var watched = [], historyDirty = false, historyWrittenAt = 0;
   var recentButtons = [], recentControls = [];
   var videoButtons = [];
-  var updateRetryAt = 0;
-  var releaseCache = null, installedVersion = el('app-version').textContent.replace(/^v/, '');
+  var installedVersion = el('app-version').textContent.replace(/^v/, '');
   var current = null;
   var catalog = null;
   var screen = 'home';
@@ -253,7 +252,7 @@ if (typeof document !== 'undefined') (function () {
       };
       // The service may need a search, a retry without spaces and a direct lookup (12 s each).
       kickTimer = setTimeout(function () { finish(null); }, 40000);
-      kickRequest.call('luna://com.jakubjirak.service/search', JSON.stringify({ query: query }));
+      kickRequest.call('luna://com.anderrodrigues.kick.service/search', JSON.stringify({ query: query }));
     } catch (e) { finish({ errorText: t('service_unavailable') }); }
   }
   function filteredVideos() {
@@ -300,53 +299,12 @@ if (typeof document !== 'undefined') (function () {
     jumpFields(playback.position + (delta || 0)); jumpOpen = true; el('jump-dialog').hidden = false; showControls(); el('jump-hours').focus();
   }
   function jumpStep(delta) { var target = readJump(); if (target !== null) jumpFields(target + delta); else jumpPreview(); }
-  function versionParts(value) {
-    var match = typeof value === 'string' && value.length <= 96 && value.match(/^v?((?:0|[1-9][0-9]{0,3}))\.((?:0|[1-9][0-9]{0,3}))\.((?:0|[1-9][0-9]{0,3}))(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/);
-    return match ? [+match[1], +match[2], +match[3]] : null;
-  }
-  function compareVersions(a, b) {
-    a = versionParts(a); b = versionParts(b);
-    if (!a || !b) return null;
-    for (var i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] > b[i] ? 1 : -1;
-    return 0;
-  }
-  function validRelease(release) {
-    return release && versionParts(release.version) && typeof release.url === 'string' &&
-      (release.url === 'https://github.com/JirakJ/kick-web-os-app/releases/tag/v' + release.version || release.url === 'https://github.com/JirakJ/kick-web-os-app/releases/tag/' + release.version) &&
-      typeof release.notes === 'string' && release.notes.length <= 2000 && typeof release.checkedAt === 'number' && isFinite(release.checkedAt) && release.checkedAt > 0 && release.checkedAt <= Date.now() + 60000;
-  }
-  function showRelease(cached) {
+  function openAbout() {
+    setScreen('about');
     el('installed-version').textContent = t('installed_version', { version: installedVersion });
-    el('latest-version').textContent = releaseCache ? t('latest_version', { version: releaseCache.version }) : t('update_not_checked');
-    el('release-notes').textContent = releaseCache ? releaseCache.notes : '';
-    el('release-url').textContent = releaseCache ? releaseCache.url : '';
-    el('update-cache-note').textContent = cached && releaseCache ? t('update_cached') : '';
-    if (releaseCache) {
-      var order = compareVersions(releaseCache.version, installedVersion);
-      el('update-status').textContent = t(order > 0 ? 'update_available' : order < 0 ? 'update_development' : 'update_current');
-    } else el('update-status').textContent = t('update_not_checked');
+    el('about-back').focus();
   }
-  function openAbout() { setScreen('about'); el('check-updates').disabled = false; showRelease(true); el('check-updates').focus(); }
   function closeAbout() { goHome(); el('about-button').focus(); }
-  function checkUpdates() {
-    if (screen !== 'about' || document.hidden) return;
-    if (releaseCache && Date.now() >= releaseCache.checkedAt && Date.now() - releaseCache.checkedAt < 21600000) { showRelease(true); return; }
-    if (navigator.onLine === false || Date.now() < updateRetryAt) { el('update-status').textContent = t('update_unavailable'); return; }
-    el('check-updates').disabled = true; el('update-status').textContent = t('update_checking');
-    callService('updates', {}, function (data) {
-      el('check-updates').disabled = false;
-      if (screen !== 'about' || document.hidden) return;
-      if (!data.returnValue || !validRelease(data.release)) {
-        updateRetryAt = Math.max(Date.now() + 60000, typeof data.retryAt === 'number' && isFinite(data.retryAt) && data.retryAt <= 4102444800000 ? data.retryAt : 0);
-        try { localStorage.setItem('kick-update-retry-at', String(updateRetryAt)); } catch (e) { /* Keep session backoff. */ }
-        el('update-status').textContent = t('update_unavailable'); return;
-      }
-      updateRetryAt = 0; try { localStorage.setItem('kick-update-retry-at', '0'); } catch (e) { /* Optional cache. */ }
-      releaseCache = { version: data.release.version, url: data.release.url, notes: titleSlice(data.release.notes), checkedAt: data.release.checkedAt };
-      try { localStorage.setItem('kick-release-cache', JSON.stringify(releaseCache)); } catch (e) { /* Optional offline cache. */ }
-      showRelease(!!data.cached);
-    });
-  }
   function applyAccessibility(save) {
     document.documentElement.setAttribute('data-text-size', accessibility.size);
     document.documentElement.setAttribute('data-contrast', accessibility.contrast ? 'high' : 'normal');
@@ -548,7 +506,7 @@ if (typeof document !== 'undefined') (function () {
         finish(data);
       };
       work.timer = setTimeout(function () { finish(null); }, 18000);
-      try { bridge.call('luna://com.jakubjirak.service/replay', JSON.stringify({ channel: row.parts[0], id: row.parts[1], background: true })); }
+      try { bridge.call('luna://com.anderrodrigues.kick.service/replay', JSON.stringify({ channel: row.parts[0], id: row.parts[1], background: true })); }
       catch (e) { finish(null); }
     }
     worker(); worker();
@@ -703,7 +661,7 @@ if (typeof document !== 'undefined') (function () {
         finish(data);
       };
       recentTimer = setTimeout(function () { finish(null); }, 40000);
-      recentRequest.call('luna://com.jakubjirak.service/statuses', JSON.stringify({ channels: names }));
+      recentRequest.call('luna://com.anderrodrigues.kick.service/statuses', JSON.stringify({ channels: names }));
     } catch (e) { finish(null); }
   }
   function saveRecents() {
@@ -756,7 +714,7 @@ if (typeof document !== 'undefined') (function () {
       cancelRequest();
       callback({ errorText: t('no_response') });
     }, 18000);
-    try { request.call('luna://com.jakubjirak.service/' + method, JSON.stringify(payload)); }
+    try { request.call('luna://com.anderrodrigues.kick.service/' + method, JSON.stringify(payload)); }
     catch (e) {
       cancelRequest();
       callback({ errorText: t('service_unavailable') });
@@ -1102,7 +1060,6 @@ if (typeof document !== 'undefined') (function () {
   el('accessibility-close').addEventListener('click', function () { closeAccessibility(true); });
   el('about-button').addEventListener('click', openAbout);
   el('about-back').addEventListener('click', closeAbout);
-  el('check-updates').addEventListener('click', checkUpdates);
   closeJump(false);
   el('jump-time').addEventListener('click', function () { openJump(0); });
   ['jump-hours', 'jump-minutes', 'jump-seconds'].forEach(function (id) { el(id).addEventListener('input', jumpPreview); });
@@ -1191,7 +1148,6 @@ if (typeof document !== 'undefined') (function () {
       keyboardVisible = false;
       var interrupted = !!request;
       cancelRequest();
-      if (screen === 'about') { el('check-updates').disabled = false; el('update-status').textContent = t('update_unavailable'); }
       preparing = false;
       el('toggle').disabled = false;
       clearTimeout(controlsTimer);
@@ -1334,7 +1290,7 @@ if (typeof document !== 'undefined') (function () {
       screen === 'catalog' ? [el('catalog-search')].concat(el('live').hidden ? [] : [el('live')], videoButtons,
         el('catalog-retry').hidden ? [] : [el('catalog-retry')],
         el('pages').hidden ? [] : [el('previous-page'), el('next-page')].filter(function (b) { return !b.disabled; }), [el('catalog-back'), el('catalog-favorite')]) :
-      screen === 'about' ? [el('check-updates'), el('about-back')] : (current && current.isLive ? [] : [el('seek'), el('jump-time')]).concat([el('toggle'), el('reconnect'), el('quality-button'), el('watch-recordings'), el('back')]);
+      screen === 'about' ? [el('about-back')] : (current && current.isLive ? [] : [el('seek'), el('jump-time')]).concat([el('toggle'), el('reconnect'), el('quality-button'), el('watch-recordings'), el('back')]);
     controls = controls.filter(function (control) { return !control.disabled; });
     var index = controls.indexOf(event.target);
     if (screen === 'home' && (key === 37 || key === 39)) {
@@ -1438,8 +1394,6 @@ if (typeof document !== 'undefined') (function () {
     });
   } catch (e) { /* Ignore corrupt or unavailable favorite storage. */ }
   try { var savedQuality = localStorage.getItem('kick-quality-preference'); if (/^(?:auto|[1-9][0-9]{0,3})$/.test(savedQuality) && (savedQuality === 'auto' || +savedQuality <= 2160)) qualityPreference = savedQuality; } catch (e) { /* Auto default. */ }
-  try { var rawRelease = localStorage.getItem('kick-release-cache') || ''; if (rawRelease.length <= 8192) { var savedRelease = JSON.parse(rawRelease); if (validRelease(savedRelease)) releaseCache = savedRelease; } } catch (e) { /* Ignore invalid update cache. */ }
-  try { var savedRetry = localStorage.getItem('kick-update-retry-at'); if (/^[0-9]{1,13}$/.test(savedRetry) && +savedRetry > Date.now() && +savedRetry <= 4102444800000) updateRetryAt = +savedRetry; } catch (e) { /* Session-only backoff. */ }
   try { var rawAccessibility = localStorage.getItem('kick-accessibility') || ''; if (rawAccessibility.length <= 256) { var savedAccessibility = JSON.parse(rawAccessibility); if (savedAccessibility && (savedAccessibility.size === 'normal' || savedAccessibility.size === 'large') && typeof savedAccessibility.contrast === 'boolean') accessibility = { size: savedAccessibility.size, contrast: savedAccessibility.contrast }; } } catch (e) { /* Use readable defaults. */ }
   applyAccessibility(false);
   input.value = recents[0] || '';

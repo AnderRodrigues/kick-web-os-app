@@ -18,7 +18,6 @@ var server = http.createServer(function (req, res) {
   if (mode === 'http') { res.writeHead(403); res.end(); return; }
   if (mode === 'aborted') { res.writeHead(200, { 'Content-Length': 10000 }); res.write('{'); setImmediate(function () { res.destroy(); }); return; }
   var body = req.url.indexOf('/api/') === 0 ? JSON.stringify(/\/videos$/.test(req.url) ? recordings : channel) : playlist;
-  if (req.url.indexOf('/repos/') === 0) body = JSON.stringify({tag_name:'v0.10.0',html_url:'https://github.com/JirakJ/kick-web-os-app/releases/tag/v0.10.0',body:'Public release',draft:false,prerelease:false});
   if (mode === 'invalid') body = '{bad json';
   if (mode === 'large') body = new Array(1048578).join('x');
   if (mode === 'gzip' || mode === 'large' || mode === 'gzip-bad') {
@@ -29,7 +28,7 @@ var server = http.createServer(function (req, res) {
 var agent = new http.Agent({ keepAlive: true });
 function loadService() {
   handlers = {};
-  function Service(name) { assert.strictEqual(name, 'com.jakubjirak.service'); this.register = function (name, handler) { handlers[name] = handler; }; }
+  function Service(name) { assert.strictEqual(name, 'com.anderrodrigues.kick.service'); this.register = function (name, handler) { handlers[name] = handler; }; }
   var context = vm.createContext({
     require: function (name) {
       if (name === 'webos-service') return Service;
@@ -140,8 +139,6 @@ function test() {
     return invoke('channel', { channel: 'example' });
   }).then(function (reply) {
     assert.strictEqual(reply.returnValue, true, 'Service still works after failed transfers');
-    return invoke('updates',{}).then(function (update) { assert.strictEqual(update.returnValue,true); assert.strictEqual(update.release.version,'0.10.0'); assert.strictEqual(requests[requests.length-1].hostname,'api.github.com'); });
-  }).then(function () {
     // The local server returns no search list, so search falls back to direct username resolution.
     var before = requests.length;
     return invoke('search', { query: ' @Example ' }).then(function (reply) {
