@@ -4,7 +4,7 @@
 
 An unofficial, chat-free Kick TV app for LG webOS smart TVs. Choose a channel and watch live streams or public video-on-demand (VOD) replays through the TV's native video player. The app and its small JavaScript service run on the TV; no computer or external proxy needs to stay on.
 
-The interface follows the TV's system language (Czech, Slovak, English, German, Polish, Spanish, Portuguese, French, Italian, Hungarian, Ukrainian, Russian and Turkish; other languages fall back to English) and uses Kick-inspired black and green styling.
+The interface follows the TV's system language (Brazilian Portuguese or English; other languages fall back to English) and uses Kick-inspired black and green styling.
 
 [Download the latest installable IPK](https://github.com/AnderRodrigues/kick-web-os-app/releases/latest).
 
@@ -82,7 +82,7 @@ Version 0.7.2 uses application ID `com.jakubjirak` and service ID `com.jakubjira
 
 ## Controls
 
-Button labels below are the English strings; the app shows them in the TV's language (for example **Přehrát živě** on a Czech TV).
+Button labels below are the English strings; the app shows them in the TV's language (for example **Assistir ao vivo** on a TV set to Portuguese).
 
 | Action | Control |
 | --- | --- |
@@ -164,4 +164,4 @@ References: [LG JavaScript services](https://webostv.developer.lge.com/develop/g
 
 SHA256SUMS checks integrity, not publisher signatures. Same-ID upgrades from 0.7.5 through 0.8.1 candidates preserved app storage on the tested TV. Keep the previous IPK for rollback; no downgrade was required.
 
-Browser checks run with `npx playwright install chromium` followed by `npm run test:browser` (or `PLAYWRIGHT_CHANNEL=chrome npm run test:browser` for an installed local Chrome). CI verifies all 13 locales at 1280×720 and 1920×1080 in all four size/contrast combinations and retains screenshots/results. Luna/media fixtures exercise actual DOM/CSS/focus, not native decoding or Voice Guide. The ES5/Node0.12 suites and CSS fallback review preserve legacy compatibility; an actual pre-Grid TV engine remains a separate device check.
+Browser checks run with `npx playwright install chromium` followed by `npm run test:browser` (or `PLAYWRIGHT_CHANNEL=chrome npm run test:browser` for an installed local Chrome). CI verifies both locales at 1280×720 and 1920×1080 in all four size/contrast combinations and retains screenshots/results. Luna/media fixtures exercise actual DOM/CSS/focus, not native decoding or Voice Guide. The ES5/Node0.12 suites and CSS fallback review preserve legacy compatibility; an actual pre-Grid TV engine remains a separate device check.

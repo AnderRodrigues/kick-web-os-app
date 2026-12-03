@@ -61,7 +61,7 @@ function element(id = '') {
 }
 const stored = new Map();
 const storage = {getItem(key){return stored.get(key)||null;},setItem(key,value){stored.set(key,value);}};
-function boot(localStorage = storage, bridgeMode = 'ok', locale = 'cs-CZ', online = true, startClock = 1000) {
+function boot(localStorage = storage, bridgeMode = 'ok', locale = 'en-US', online = true, startClock = 1000) {
   elements = {}; bridges = []; timers = new Map(); clock = startClock; created = {}; textWrites = {}; timerAllocations = 0; wallClockOffset = 0;
   const labelled=[];
   document = {hidden:false,activeElement:null,handlers:{},documentElement:{attrs:{},setAttribute(k,v){this.attrs[k]=v;}},
@@ -103,7 +103,7 @@ function advance(ms) {
   }
   clock=until;
 }
-const vod={title:'Záznam',url:'https://stream.kick.com/a/master.m3u8',date:'2026-09-12',duration:600};
+const vod={title:'Replay',url:'https://stream.kick.com/a/master.m3u8',date:'2026-09-12',duration:600};
 const live={title:'Živý stream',url:'https://abc.us-west-2.playback.live-video.net/a/master.m3u8',isLive:true};
 function node(){return elements['video-host'].firstChild;}
 function videoSource(){return node()?.firstChild?.attrs.src;}
@@ -124,7 +124,7 @@ function startVOD(){click('watch-recordings');elements.videos.firstChild.handler
 
 boot({getItem(){throw Error('Denied');},setItem(){throw Error('Full');}});
 submit('https://evil.test/channel');assert.equal(bridges.length,0);
-navigator.onLine=false;submit('example');assert.match(elements.error.textContent,/internetu/);
+navigator.onLine=false;submit('example');assert.match(elements.error.textContent,/internet/);
 navigator.onLine=true;submit('example');respond();
 assert.equal(videoSource(),live.url);assert.equal(node().muted,false);assert.equal(node().volume,1);
 assert.deepEqual(names(),['example']);assert.match(elements.quality.textContent,/1080p/);
@@ -166,30 +166,30 @@ elements.seek.value=220;elements.seek.handlers.change();advance(300);
 const broken=node(), oldPlaying=broken.handlers.playing;broken.error={code:3};broken.handlers.error();assert.equal(videoSource(),undefined);
 advance(600);assert.notEqual(node(),broken);assert.equal(options().option.transmission.playTime.start,220000);
 disposed(broken);
-oldPlaying();assert.match(elements['playback-status'].textContent,/Načítání/);
+oldPlaying();assert.match(elements['playback-status'].textContent,/Loading/);
 node().error={code:3};node().handlers.error();advance(600);
 node().error={code:3};node().handlers.error();advance(60000);
-assert.equal(videoSource(),undefined);assert.match(elements['playback-status'].textContent,/chyba 3/);
-assert.equal(elements.toggle.textContent,'Zkusit znovu');click('toggle');assert.equal(videoSource(),vod.url);ready();
+assert.equal(videoSource(),undefined);assert.match(elements['playback-status'].textContent,/error 3/);
+assert.equal(elements.toggle.textContent,'Try again');click('toggle');assert.equal(videoSource(),vod.url);ready();
 // Back cancels every retry and pending seek; no later callback can resurrect a decoder.
 node().error={code:3};node().handlers.error();key(461);advance(30000);
 assert.equal(videoSource(),undefined);assert.equal(elements.catalog.hidden,false);
 key(461);assert.equal(elements.home.hidden,false);
 submit('offline-channel');respond({live:null});assert.equal(videoSource(),undefined);
 assert.equal(elements.catalog.hidden,false);assert.equal(elements.videos.children.length,1);
-click('catalog-back');submit('empty-channel');respond({live:null,videos:[]});assert.match(elements['videos-status'].textContent,/nemá/);
+click('catalog-back');submit('empty-channel');respond({live:null,videos:[]});assert.match(elements['videos-status'].textContent,/no public replays/);
 click('catalog-back');submit('failed');respond({returnValue:false,errorText:'HTTP 403'});
 assert.match(elements['channel-status'].textContent,/403/);assert.equal(elements['catalog-retry'].hidden,false);
 click('catalog-back');submit('bad-data');bridges.at(-1).onservicecallback('null');assert.equal(elements['catalog-retry'].hidden,false);
 click('catalog-back');submit('first');const stale=bridges.at(-1);
 click('catalog-back');submit('second');respond({live:null});stale.onservicecallback(JSON.stringify({returnValue:true,live,videos:[]}));
 assert.equal(videoSource(),undefined);
-click('catalog-back');submit('timeout');advance(18000);assert.match(elements['channel-status'].textContent,/neobdržela/);
-boot(storage,'missing');submit('example');assert.match(elements['channel-status'].textContent,/služby/);
-boot(storage,'throw');submit('example');assert.match(elements['channel-status'].textContent,/nelze spustit/);
+click('catalog-back');submit('timeout');advance(18000);assert.match(elements['channel-status'].textContent,/no response/);
+boot(storage,'missing');submit('example');assert.match(elements['channel-status'].textContent,/service/);
+boot(storage,'throw');submit('example');assert.match(elements['channel-status'].textContent,/cannot start/);
 boot();submit('example');const interruptedLookup=bridges.at(-1);
 document.hidden=true;document.handlers.visibilitychange();document.hidden=false;document.handlers.visibilitychange();
-assert.equal(elements['catalog-retry'].hidden,false);assert.match(elements['channel-status'].textContent,/přerušeno/);
+assert.equal(elements['catalog-retry'].hidden,false);assert.match(elements['channel-status'].textContent,/interrupted/);
 interruptedLookup.onservicecallback(JSON.stringify({returnValue:true,live,videos:[]}));assert.equal(videoSource(),undefined);
 click('catalog-retry');respond({live:null});assert.equal(elements.videos.children.length,1);
 // An OK pressed while manifest preparation is pending must not mount another player.
@@ -216,10 +216,10 @@ assert.equal(node().paused,false);assert.equal(elements['playback-status'].hidde
 click('back');
 // Offline errors stop immediately; retry is an explicit user action.
 boot();submit('example');respond();navigator.onLine=false;node().handlers.error();advance(60000);
-assert.equal(videoSource(),undefined);assert.match(elements['playback-status'].textContent,/internetu/);
+assert.equal(videoSource(),undefined);assert.match(elements['playback-status'].textContent,/internet/);
 navigator.onLine=true;click('reconnect');advance(600);finishReconnect(live);assert.equal(videoSource(),live.url);
-startVOD();node().handlers.ended();advance(60000);assert.equal(elements.toggle.textContent,'Pokračovat');
-assert.match(elements['playback-status'].textContent,/skončil/);click('back');click('catalog-back');
+startVOD();node().handlers.ended();advance(60000);assert.equal(elements.toggle.textContent,'Resume');
+assert.match(elements['playback-status'].textContent,/ended/);click('back');click('catalog-back');
 // Grid pagination bounds image/DOM load and supports vertical remote navigation.
 submit('example');respond({live:null,videos:Array.from({length:14},(_,i)=>({...vod,title:'Video '+i}))});
 assert.equal(elements.videos.children.length,6);assert.equal(elements['page-number'].textContent,'1 / 3');
@@ -265,10 +265,10 @@ const favoriteNames=()=>elements['favorite-list']?.children.map(row=>row.firstCh
 assert.deepEqual(favoriteNames(),['alpha','beta'],'Favorites canonicalize, deduplicate and render independently of recents');
 assert.equal(elements.recent.hidden,true);
 elements['favorite-list'].firstChild.firstChild.focus();key(38);assert.equal(document.activeElement,elements.recordings,'Up from favorites-only home reaches an enabled action');
-assert.equal(elements['favorite-list'].firstChild.firstChild.children[1].textContent,'Stav není dostupný');
+assert.equal(elements['favorite-list'].firstChild.firstChild.children[1].textContent,'Status unavailable');
 const favoriteStatus=bridges.find(b=>b.uri.endsWith('/statuses'));
 favoriteStatus.onservicecallback(JSON.stringify({returnValue:true,statuses:[{channel:'alpha',live:true},{channel:'beta',live:false}]}));
-assert.equal(elements['favorite-list'].firstChild.firstChild.children[1].textContent,'ŽIVĚ');
+assert.equal(elements['favorite-list'].firstChild.firstChild.children[1].textContent,'LIVE');
 assert.equal(elements['favorite-list'].children[1].firstChild.children[1].textContent,'Offline');
 elements.channel.value='Gamma';elements.channel.handlers.input();click('favorite-channel');
 assert.deepEqual(JSON.parse(favoriteData.get('kick-favorites')),['alpha','beta','gamma']);
@@ -657,9 +657,9 @@ assert.equal(history()[0].key,'astatoro:replay-a');assert.equal(historyWrites,1)
 advance(3000);progressAt(153.25);assert.equal(historyWrites,1,'Do not write storage on every timeupdate');
 click('toggle');assert.equal(history()[0].position,153.25,'Pause flushes the latest played position');
 const previousReplay=node(), oldProgress=previousReplay.handlers.timeupdate;key(461);
-assert.equal(replayBadge(0,'last-watched').textContent,'Naposledy sledované');
-assert.equal(replayBadge(0,'watched-badge').textContent,'Sledováno · 2:33');
-assert.match(elements.videos.firstChild.attrs['aria-label'],/Naposledy sledované, Sledováno/);
+assert.equal(replayBadge(0,'last-watched').textContent,'Last watched');
+assert.equal(replayBadge(0,'watched-badge').textContent,'Watched · 2:33');
+assert.match(elements.videos.firstChild.attrs['aria-label'],/Last watched, Watched/);
 assert.equal(replayBadge(1,'watched-badge'),undefined);
 openReplay(1);node().handlers.error();key(461);
 assert.equal(replayBadge(1,'watched-badge'),undefined,'A failed start is not viewing');
@@ -668,10 +668,10 @@ assert.equal(history()[0].key,'astatoro:replay-b');assert.equal(history()[0].pos
 oldProgress();assert.equal(history()[0].key,'astatoro:replay-b','Old decoder events cannot reorder history');
 assert.ok(history().every(h=>Object.keys(h).sort().join(',')==='duration,finished,key,position'));
 boot(historyStorage);submit('astatoro');respond({live:null,videos:[{...replayA,url:replayA.url+'?token=changed'},replayB]});
-assert.equal(replayBadge(0,'watched-badge').textContent,'Sledováno · 2:33','Stable IDs survive refreshed stream URLs');
+assert.equal(replayBadge(0,'watched-badge').textContent,'Watched · 2:33','Stable IDs survive refreshed stream URLs');
 assert.equal(replayBadge(0,'last-watched'),undefined);assert.ok(replayBadge(1,'last-watched'));
 openReplay();progressAt(1);node().handlers.ended();key(461);
-assert.equal(replayBadge(0,'watched-badge').textContent,'Zhlédnuto');
+assert.equal(replayBadge(0,'watched-badge').textContent,'Watched');
 assert.equal(replayBadge(0,'watched-progress').value,replayBadge(0,'watched-progress').max);
 assert.ok(replayBadge(0,'last-watched'));assert.equal(replayBadge(1,'last-watched'),undefined);
 click('catalog-back');submit('another');respond({live:null,videos:[replayA]});
@@ -760,7 +760,7 @@ assert.ok(timelineWrites<=60,'Timeline text changes at most once per second duri
 assert.equal(toggleWrites,0,'Steady playback never rewrites the pause label');
 assert.equal(elements.elapsed.textContent,'1:00');
 assert.equal(elements['seek-progress'].value,60);
-click('toggle');assert.equal(elements.toggle.textContent,'Pokračovat','Transitions update immediately');
+click('toggle');assert.equal(elements.toggle.textContent,'Resume','Transitions update immediately');
 for(const [width,columns] of [[560,1],[800,2],[1280,3]]){
  boot();window.innerWidth=width;submit('example');respond({live:null,videos:performanceReplays});
  elements.videos.firstChild.focus();key(40);assert.equal(document.activeElement,elements.videos.children[columns]);
@@ -768,7 +768,7 @@ for(const [width,columns] of [[560,1],[800,2],[1280,3]]){
 boot({getItem(key){return key==='kick-recent-channels'?'["'+'x'.repeat(4096)+'"]':null;},setItem(){}});
 assert.deepEqual(names(),[],'Oversized recent history is ignored');
 submit('example');bridges.at(-1).onservicecallback(' '.repeat(1048577));
-assert.match(elements['channel-status'].textContent,/neplatnou/,'Oversized bridge payload fails visibly');
+assert.match(elements['channel-status'].textContent,/invalid response/,'Oversized bridge payload fails visibly');
 boot();submit('example');respond();
 const timerBaseline=timerAllocations;
 for(let i=1;i<=240;i++){advance(250);node()._time=i/4;node().handlers.timeupdate();}
@@ -794,7 +794,7 @@ assert.equal(bridges[0].payload.channels.length,6);assert.match(bridges[0].uri,/
 const obsoleteStatus=bridges[0];click('recent-next');assert.equal(obsoleteStatus.cancelled,true);
 statusReply(obsoleteStatus,true);assert.equal(recentRow(0).firstChild.children[1].hidden,true);
 statusReply(bridges.at(-1),true);assert.equal(recentRow(0).firstChild.children[1].hidden,false);
-assert.match(recentRow(0).firstChild.attrs['aria-label'],/právě vysílá/);
+assert.match(recentRow(0).firstChild.attrs['aria-label'],/live now/);
 recentRow(0).firstChild.focus();key(39);assert.equal(document.activeElement,recentRow(0).children[1]);
 key(40);assert.equal(document.activeElement,recentRow(1).children[1]);
 recentRow(0).children[2].handlers.click();assert.equal(names()[0],'saved-7');
@@ -825,7 +825,7 @@ console.log('Recent channels: passed (50 stored, six per page, LIVE status, expi
 const i18n=require('./app/i18n.js');
 const baseKeys=Object.keys(i18n.strings.en).sort();
 const placeholders=text=>(text.match(/\{[a-z]+\}/g)||[]).sort();
-assert.ok(i18n.languages.length>=13&&i18n.languages.includes('cs')&&i18n.languages.includes('en'));
+assert.deepEqual(i18n.languages,['en','pt'],'Only English and Brazilian Portuguese are bundled');
 for(const lang of i18n.languages){
  assert.deepEqual(Object.keys(i18n.strings[lang]).sort(),baseKeys,lang+' must translate every key');
  for(const key of baseKeys){
@@ -852,15 +852,15 @@ for(const [,tag,inner] of html.matchAll(/(<[a-z0-9]+\s[^>]*>)([^<]*)/g)){
   assert.ok(baseKeys.includes(key),key);assert.equal(attrs[name],i18n.strings.en[key],'HTML default attribute '+name+' for '+key);}
 }
 assert.ok(labelledCount>=28,'Static labels are declared in markup');
-for(const [candidates,expected] of [[['cs-CZ'],'cs'],[['sk_SK'],'sk'],[['SK'],'sk'],[['pt-BR'],'pt'],[['zh-Hans-CN','de-AT'],'de'],[['xx'],'en'],[[null,42,{}],'en'],[['a'.repeat(40)],'en'],[[],'en'],[['en-GB','cs'],'en'],[['tr-TR'],'tr'],[['uk'],'uk']])
+for(const [candidates,expected] of [[['pt-BR'],'pt'],[['pt_BR'],'pt'],[['PT'],'pt'],[['cs-CZ'],'en'],[['zh-Hans-CN','pt-BR'],'pt'],[['xx'],'en'],[[null,42,{}],'en'],[['a'.repeat(40)],'en'],[[],'en'],[['en-GB','pt'],'en']])
  assert.equal(i18n.language(candidates),expected,JSON.stringify(candidates));
-assert.equal(i18n.detect({webOSSystem:{locale:'de-DE'},navigator:{language:'cs'}}),'de','webOS locale wins');
-assert.equal(i18n.detect({PalmSystem:{locale:'sk-SK'},navigator:{language:'cs'}}),'sk');
-assert.equal(i18n.detect({navigator:{language:'xx',languages:['yy','pl-PL']}}),'pl');
+assert.equal(i18n.detect({webOSSystem:{locale:'pt-BR'},navigator:{language:'en'}}),'pt','webOS locale wins');
+assert.equal(i18n.detect({PalmSystem:{locale:'pt-BR'},navigator:{language:'en'}}),'pt');
+assert.equal(i18n.detect({navigator:{language:'xx',languages:['yy','pt-BR']}}),'pt');
 assert.equal(i18n.detect({}),'en');assert.equal(i18n.detect({get webOSSystem(){throw Error('denied');}}),'en');
-const cs=i18n.translator('cs');
-assert.equal(cs('p_media_error',{code:3}),'TV nemůže přehrát video (chyba 3).');
-assert.equal(cs('svc_http',{}),'Kick API: HTTP {status}');assert.equal(cs('missing_key'),'missing_key');
+const pt=i18n.translator('pt');
+assert.equal(pt('p_media_error',{code:3}),'A TV não consegue reproduzir o vídeo (erro 3).');
+assert.equal(pt('svc_http',{}),'Kick API: HTTP {status}');assert.equal(pt('missing_key'),'missing_key');
 assert.equal(i18n.translator('xx')('retry'),'Try again');assert.equal(i18n.translator('xx').language,'xx');
 boot(storage,'ok','en-US');
 assert.equal(elements.heading.textContent,'What will you watch?');assert.equal(elements.channel.attrs.placeholder,'Channel name or kick.com/… link');
@@ -893,12 +893,13 @@ for(const [reply,expected] of [[{errorCode:'http',errorParams:{status:403},error
 navigator.onLine=false;submit('example');assert.equal(elements.error.textContent,'The TV is not connected to the internet. Check the connection.');navigator.onLine=true;
 submit('example');respond({live:null,videos:[],videosError:'legacy string'});assert.equal(elements['videos-status'].textContent,'This channel has no public replays.','Only object-shaped replay errors are rendered');click('catalog-back');
 assert.equal(elements.pages.attrs['aria-label'],'Replay pages');assert.equal(elements['videos-heading'].textContent,'Stream replays');
-boot(storage,'ok','sk-SK');assert.equal(elements.heading.textContent,'Čo si pustíš?');
-submit('failed');respond({returnValue:false,errorCode:'timeout',errorText:'late'});assert.equal(elements['channel-status'].textContent,'Kick neodpovedal včas. Skúste to znova.');
+boot(storage,'ok','pt-BR');assert.equal(elements.heading.textContent,'O que você vai assistir?');assert.equal(document.title,'Stream para Kick');
+submit('failed');respond({returnValue:false,errorCode:'timeout',errorText:'late'});assert.equal(elements['channel-status'].textContent,'O Kick não respondeu a tempo. Tente novamente.');
 boot(storage,'ok','tlh');assert.equal(elements.heading.textContent,'What will you watch?','Unsupported TV languages fall back to English');
 boot(storage,'ok',null);assert.equal(elements.heading.textContent,'What will you watch?','No locale source still renders');
-boot(storage,'missing','fr-FR');submit('example');assert.equal(elements['channel-status'].textContent,'La lecture nécessite l’installation de l’application avec son service sur le téléviseur.');
-boot();assert.equal(elements.heading.textContent,'Co si pustíš?');
+boot(storage,'missing','pt-BR');submit('example');assert.equal(elements['channel-status'].textContent,'A reprodução exige a instalação do app junto com o serviço na TV.');
+boot(storage,'ok','pt-BR');click('about-button');assert.equal(elements['about-heading'].textContent,'Sobre');
+boot();assert.equal(elements.heading.textContent,'What will you watch?');
 console.log('Localization: passed ('+i18n.languages.length+' languages, key coverage, placeholder parity, locale detection, launcher resources, service error codes).');
 
 async function testService() {
