@@ -62,7 +62,7 @@ check('Braces accepts normal patterns and bounds parsing and AST traversal', () 
 check('Only patched glob and minimatch remain and bound hostile brace expansions', () => {
   const rimrafDir = path.dirname(cliRequire.resolve('rimraf/package.json'));
   const globDir = path.dirname(require.resolve('glob/package.json', { paths: [rimrafDir] }));
-  assert.equal(require(path.join(globDir, 'package.json')).version, '14.0.3');
+  assert.equal(require(path.join(globDir, 'package.json')).version, require('./package.json').overrides['@webos-tools/cli']['glob@^13'], 'Installed glob matches the pinned override');
   const target = require.resolve('minimatch', { paths: [globDir] });
   assert.ok(Number(require(path.join(path.dirname(target), '..', '..', 'package.json')).version.split('.')[0]) >= 11);
   const { packages } = require('./package-lock.json');
