@@ -218,6 +218,10 @@ service.register('prepare', function (message) {
   }).catch(function (e) { respond(message, errorReply(e)); });
 });
 
+function numericId(value) {
+  return typeof value === 'number' && isFinite(value) && value > 0 && value <= 9007199254740991 && Math.floor(value) === value ? value : null;
+}
+
 function publicVideos(recordings, identity) {
   return Array.isArray(recordings) ? recordings.filter(function (v) {
       return v && !v.is_live && v.video && v.video.is_private === false &&
@@ -267,7 +271,9 @@ service.register('channel', function (message) {
       recordings && recordings.marker === failedVideos ? recordings.error : failure('videos_unavailable', 'The replay list is not available.');
     respond(message, { returnValue: true, channel: slug,
       live: live && live.is_live === true && source ? {
-        title: titleText(live.session_title, slug), url: source, isLive: true
+        title: titleText(live.session_title, slug), url: source, isLive: true,
+        // Numeric ids let a signed-in viewer connection count watch time for this live session.
+        channelId: numericId(channel.id), livestreamId: numericId(live.id)
       } : null,
       videos: videos,
       videosError: videosError ? errorReply(videosError) : null });
@@ -339,3 +345,79 @@ service.register('search', function (message) {
       results: exact.concat(results.filter(function (item) { return item.channel !== compact; })) });
   }).catch(function (error) { respond(message, errorReply(error)); });
 });
+
+// Kick account: the session token is paired from a phone on the local network (or typed on the TV),
+// stored by the app, and passed back for each live stream so Kick counts the watch time.
+// The account module (and Node's http, tls, os and crypto) only load when these features are used.
+var accountModule = null;
+function account() { return accountModule || (accountModule = require('./account.js')()); }
+var subscriptions = Object.create(null), subscriptionCount = 0;
+
+function keepAlive(name) {
+  // A JS service exits when idle; an open activity keeps it running while the TV subscribes.
+  var manager = service.activityManager, activity = null, released = false;
+  function complete(value) { try { manager.complete(value, function () {}); } catch (e) { /* Activity already ended. */ } }
+  if (manager && typeof manager.create === 'function') {
+    try { manager.create(name, function (value) { if (released) complete(value); else activity = value; }); } catch (e) { /* Keep working without it. */ }
+  }
+  return function () { if (released) return; released = true; if (activity) complete(activity); };
+}
+
+function subscriptionKey(message) {
+  if (message && message.uniqueToken) return String(message.uniqueToken);
+  if (!message.__kickKey) message.__kickKey = 'local-' + (++subscriptionCount);
+  return message.__kickKey;
+}
+
+function endSubscription(message) {
+  var key = subscriptionKey(message), entry = subscriptions[key];
+  if (!entry) return;
+  delete subscriptions[key];
+  entry.stop(); entry.release();
+}
+
+// One subscription per kind: a newer pairing or watch request replaces the older one.
+function startSubscription(kind, message, start) {
+  Object.keys(subscriptions).forEach(function (key) {
+    var entry = subscriptions[key];
+    if (entry.kind !== kind) return;
+    delete subscriptions[key];
+    entry.stop(); entry.release();
+    respond(entry.message, { returnValue: true, state: 'replaced' });
+  });
+  var key = subscriptionKey(message), release = keepAlive('kick-' + kind), entry = { kind: kind, message: message, release: release, stop: function () {} };
+  subscriptions[key] = entry;
+  entry.stop = start(function (data, error) {
+    if (subscriptions[key] !== entry) return;
+    respond(message, error ? errorReply(error) : (data.returnValue = true, data));
+    if (error || data.state === 'paired' || data.state === 'expired' || data.state === 'locked' || data.state === 'auth_failed') {
+      delete subscriptions[key];
+      release();
+    }
+  }) || function () {};
+}
+
+service.register('session', function (message) {
+  var token = account().normalizeToken(message.payload && message.payload.token);
+  if (!token) { respond(message, errorReply(failure('invalid_token', 'This is not a valid session_token value.'))); return; }
+  account().getUser(token).then(function (user) {
+    respond(message, { returnValue: true, token: token, username: user.username });
+  }).catch(function (error) { respond(message, errorReply(error)); });
+});
+
+service.register('pairing', function (message) {
+  if (!message.isSubscription) { respond(message, errorReply(failure('needs_subscription', 'Subscribe to receive pairing updates.'))); return; }
+  var lang = message.payload && message.payload.lang === 'pt' ? 'pt' : 'en';
+  startSubscription('pairing', message, function (emit) { return account().pairing({ lang: lang }, emit); });
+}, endSubscription);
+
+service.register('watch', function (message) {
+  var payload = message.payload || {}, token = account().normalizeToken(payload.token);
+  var channelId = numericId(payload.channelId), livestreamId = numericId(payload.livestreamId);
+  if (!token) { respond(message, errorReply(failure('invalid_token', 'This is not a valid session_token value.'))); return; }
+  if (!channelId || !livestreamId) { respond(message, errorReply(failure('invalid_live', 'This live stream cannot count watch time.'))); return; }
+  if (!message.isSubscription) { respond(message, errorReply(failure('needs_subscription', 'Subscribe to receive watch updates.'))); return; }
+  startSubscription('watch', message, function (emit) {
+    return account().watch({ token: token, channelId: channelId, livestreamId: livestreamId }, function (data) { emit(data); });
+  });
+}, endSubscription);

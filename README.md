@@ -16,8 +16,27 @@ Este repositório é um fork mantido para uso pessoal de [JirakJ/kick-web-os-app
 - Continuar assistindo: posição de cada gravação salva na TV.
 - Qualidade automática até 4K ou fixa, reconexão após queda de rede e ir para um tempo específico.
 - Acessibilidade: texto grande e alto contraste.
+- Conta Kick (opcional): com a sua sessão conectada, o tempo assistido em lives conta para a sua conta, por exemplo para os Drops da Kick.
 
-Sem chat, login, vídeos privados, analytics ou verificação de atualizações. O app só se comunica com a Kick.
+Sem chat, vídeos privados, analytics ou verificação de atualizações. O app só se comunica com a Kick (e, durante o pareamento, com o seu celular ou computador na rede local).
+
+## Conta Kick e tempo assistido (Drops)
+
+A Kick não conta o tempo pelo vídeo em si, e sim por uma conexão de "espectador" autenticada (WebSocket em `websockets.kick.com`) que o site mantém aberta enquanto você assiste. Com uma sessão conectada, o serviço da TV abre essa mesma conexão enquanto uma live está tocando e a fecha ao sair da live, trocar de canal ou deixar o app em segundo plano.
+
+Login com e-mail e senha não é possível na TV (a Kick exige captcha e 2FA), por isso o app usa o token da sua sessão:
+
+1. Em um computador, entre em kick.com, abra as ferramentas de desenvolvedor (F12) → **Aplicativo/Armazenamento** → **Cookies** → `https://kick.com` e copie o valor de `session_token`.
+2. Na TV, abra **Conta Kick** no rodapé da tela inicial e escolha **Conectar pelo celular**. A TV mostra um QR code, um endereço (`http://<ip-da-tv>:8765/`) e um código de 6 dígitos.
+3. No celular ou no computador, na mesma rede, abra o endereço, cole o `session_token`, digite o código e envie. A TV confirma com o nome da conta.
+
+Também dá para digitar o token direto na TV (**Digitar o token na TV**; o app LG ThinQ pode servir de teclado). A página de pareamento só fica aberta enquanto a tela de pareamento estiver na TV, expira em 5 minutos, fecha depois de 5 códigos errados e é HTTP simples na rede local, então use apenas na sua rede de casa.
+
+Cuidados:
+
+- O `session_token` dá acesso total à conta. Ele fica salvo só na TV; para revogá-lo, escolha **Desconectar** e saia da conta em kick.com.
+- Os drops só contam em canais e categorias participantes da campanha, e alguns exigem vincular antes a conta do jogo em kick.com/drops. Confira o progresso e resgate as recompensas pelo site.
+- A conexão de espectador não é uma API pública: os endpoints podem mudar sem aviso, e a Kick pode tratar a visualização automatizada como contrária aos termos de uso. Use por sua conta e risco.
 
 ## Gerar o IPK
 
@@ -52,10 +71,10 @@ Atualizações usam o mesmo comando; como o ID do app não muda, favoritos e his
 ## Estrutura e limites
 
 - `app/`: HTML/CSS, navegação pelo controle remoto, player nativo e `i18n.js` com os textos da interface.
-- `service/`: requisições HTTPS validadas para dados de canais, gravações públicas e qualidades HLS.
+- `service/`: requisições HTTPS validadas para dados de canais, gravações públicas e qualidades HLS; `account.js` cuida do pareamento na rede local e da conexão de espectador; `qrcode.js` é o [QR Code Generator](https://github.com/kazuhikoarase/qrcode-generator) de Kazuhiko Arase (licença MIT).
 - `vendor/security/`: correções de segurança locais para ferramentas de build (detalhes em [vendor/security/README.md](vendor/security/README.md)); nada disso vai para a TV.
 
-O serviço usa endpoints do site da Kick (`/api/v2/channels/{canal}`, `/videos` e `/api/search`), que não são uma API pública documentada e podem mudar. Só são aceitos hosts de mídia e miniaturas da Kick, a verificação TLS fica sempre ativa e os títulos são exibidos como texto. As respostas são limitadas a 1 MiB, 12 segundos e seis conexões simultâneas.
+O serviço usa endpoints do site da Kick (`/api/v2/channels/{canal}`, `/videos` e `/api/search`), que não são uma API pública documentada e podem mudar. Só são aceitos hosts de mídia e miniaturas da Kick, a verificação TLS fica sempre ativa e os títulos são exibidos como texto. As respostas são limitadas a 1 MiB, 12 segundos e seis conexões simultâneas. Com a conta conectada, o serviço também usa `kick.com/api/v1/user` (para validar a sessão) e `websockets.kick.com/viewer/v1/token` e `/viewer/v1/connect` (tempo assistido), sempre com o token enviado só para esses hosts fixos.
 
 O ícone é descrito em [docs/icon-source.md](docs/icon-source.md). A fonte [Noto Emoji](app/fonts/README.md) é Copyright 2013 Google LLC, sob a [SIL OFL 1.1](app/fonts/OFL.txt).
 

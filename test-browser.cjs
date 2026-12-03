@@ -28,6 +28,8 @@ const output='artifacts/browser';fs.mkdirSync(output,{recursive:true});for(const
      else if(uri.endsWith('/statuses'))reply=window.fixtureStatusesUnavailable?{returnValue:false}:{returnValue:true,statuses:data.channels.map(channel=>({channel,live:true}))};
      else if(uri.endsWith('/replay'))reply=window.fixtureReplayUnavailable?{returnValue:false}:{returnValue:true,video:videos.find(v=>v.id===data.id)||null};
      else if(uri.endsWith('/prepare'))reply={returnValue:true,best:variants[0],variants};
+     else if(uri.endsWith('/pairing'))reply={returnValue:true,state:'ready',url:'http://192.168.100.200:8765/',code:'042137',qr:Array.from({length:29},(_,r)=>Array.from({length:29},(_,c)=>(r*7+c*3+r*c)%5<2?'1':'0').join(''))};
+     else if(uri.endsWith('/session'))reply={returnValue:false,errorCode:'auth_rejected',errorParams:{status:401},errorText:'x'};
      else if(uri.endsWith('/search'))reply={returnValue:true,query:data.query,results:Array.from({length:8},(_,i)=>({channel:'channel_'+i+'_'+'x'.repeat(14),name:'Channel '+i+' '+'Long name '.repeat(9),live:i%2===0,verified:i%3===0}))};
      else reply={returnValue:false};
      setTimeout(()=>{if(!this.cancelled)this.onservicecallback(JSON.stringify(reply));},5);
@@ -68,9 +70,9 @@ const output='artifacts/browser';fs.mkdirSync(output,{recursive:true});for(const
    await audit('home');
    const homeFit=await page.evaluate(()=>{const region=document.getElementById('home-content'),errors=[];if(region.scrollHeight>region.clientHeight+1)errors.push('Home needs vertical scrolling');if(document.documentElement.scrollHeight>innerHeight+1)errors.push('Page needs vertical scrolling');for(const e of document.querySelectorAll('#home button,#home input')){if(!e.getClientRects().length)continue;const r=e.getBoundingClientRect();if(r.top<0||r.bottom>innerHeight||r.left<0||r.right>innerWidth)errors.push((e.id||e.className)+': control outside screen');}return errors;});
    assert.deepEqual(homeFit,[],`${viewport.width}/${locale}/${large?'large':'normal'}/home fits without scrolling`);
-   const footerBoxes=await page.evaluate(()=>{const bounds=id=>{const r=document.getElementById(id).getBoundingClientRect();return{top:r.top,bottom:r.bottom,left:r.left,right:r.right};};return{footer:document.querySelector('footer').getBoundingClientRect().toJSON(),version:bounds('app-version'),about:bounds('about-button'),accessibility:bounds('accessibility-button'),height:innerHeight};});
+   const footerBoxes=await page.evaluate(()=>{const bounds=id=>{const r=document.getElementById(id).getBoundingClientRect();return{top:r.top,bottom:r.bottom,left:r.left,right:r.right};};return{footer:document.querySelector('footer').getBoundingClientRect().toJSON(),version:bounds('app-version'),account:bounds('account-button'),about:bounds('about-button'),accessibility:bounds('accessibility-button'),height:innerHeight};});
    assert(footerBoxes.version.top>=0&&footerBoxes.version.bottom<=footerBoxes.height,'Home version stays visible above the screen edge with populated shelves');
-   for(const id of ['about','accessibility'])assert(footerBoxes[id].top>=footerBoxes.footer.top&&footerBoxes[id].bottom<=footerBoxes.footer.bottom,'Secondary actions stay within the visible footer');
+   for(const id of ['account','about','accessibility'])assert(footerBoxes[id].top>=footerBoxes.footer.top&&footerBoxes[id].bottom<=footerBoxes.footer.bottom,'Secondary actions stay within the visible footer');
    for(const selector of ['.recent-row:last-child .recent-favorite','.favorite-row:last-child button:last-child','.continue-row:last-child button:last-child']){
     await page.evaluate(selector=>{const e=document.querySelector(selector);e.focus();e.scrollIntoView({block:'nearest'});},selector);
     await page.waitForTimeout(25);
@@ -136,6 +138,15 @@ const output='artifacts/browser';fs.mkdirSync(output,{recursive:true});for(const
    await page.evaluate(()=>window.dispatchEvent(new Event('offline')));await audit('offline-watch');
    if(locale==='en'&&large&&high)await page.screenshot({path:`${output}/watch-${viewport.width}.png`});
    await page.click('#back');await page.click('#about-button');await audit('about');
+   await page.click('#about-back');await page.click('#account-button');await audit('account');
+   await page.click('#account-connect');await page.waitForFunction(()=>!document.getElementById('account-pairing').hidden);await audit('account-pairing');
+   if(locale==='pt'&&!large&&!high)await page.screenshot({path:`${output}/account-${viewport.width}.png`});
+   await page.click('#account-manual-open');await page.fill('#account-token','x'.repeat(40));await page.click('#account-token-save');
+   await page.waitForFunction(()=>document.getElementById('account-error').textContent);await audit('account-manual');
+   // Normal text fits on one screen; large text may scroll, but the focused control stays fully visible.
+   const accountFit=await page.evaluate(()=>{const r=document.activeElement.getBoundingClientRect();return{scroll:document.documentElement.scrollHeight<=innerHeight+1,focus:r.top>=0&&r.bottom<=innerHeight,id:document.activeElement.id};});
+   assert.ok(accountFit.focus,`${viewport.width}/${locale}/account keeps ${accountFit.id} in view`);
+   if(!large)assert.ok(accountFit.scroll,`${viewport.width}/${locale}/normal/account fits without scrolling`);
    assert.ok(await page.locator('body *').count()<1200,'DOM stays bounded with all feature shelves');
    await context.close();
   }

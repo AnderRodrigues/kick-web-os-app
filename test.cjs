@@ -822,6 +822,73 @@ advance(120000);assert.equal(bridges.length,hiddenRequests,'No background status
 console.log('Recent channels: passed (50 stored, six per page, LIVE status, expiry, cancellation, removal and restart).');
 
 // UI language follows the TV locale; every language covers every key with identical placeholders.
+{
+ // Kick account: LAN pairing, manual token, watch-time subscription tied to live playback, and logout.
+ const accountStore=new Map(),accountStorage={getItem(k){return accountStore.has(k)?accountStore.get(k):null;},setItem(k,v){accountStore.set(k,String(v));},removeItem(k){accountStore.delete(k);}};
+ const token='123456789|AbCdEfGhIjKlMnOpQrStUvWxYz0123456789';
+ boot(accountStorage,'ok','en-US');
+ assert.ok(elements['footer-actions']&&elements['account-button'],'Footer offers the account screen');
+ click('account-button');assert.equal(elements.account.hidden,false);assert.equal(elements.home.hidden,true);
+ assert.equal(elements['account-status'].textContent,'Not connected. Live streams play without counting watch time.');
+ assert.equal(elements['account-logout'].hidden,true);assert.equal(document.activeElement,elements['account-connect']);
+ click('account-connect');const pairing=bridges.at(-1);
+ assert.ok(pairing.uri.endsWith('/pairing'));assert.deepEqual(pairing.payload,{lang:'en',subscribe:true});
+ pairing.onservicecallback(JSON.stringify({returnValue:true,state:'ready',url:'javascript:alert(1)',code:'123456',qr:[]}));
+ assert.equal(elements['account-pairing'].hidden,true,'Only a LAN http address is shown');
+ pairing.onservicecallback(JSON.stringify({returnValue:true,state:'ready',url:'http://192.168.0.10:8765/',code:'042137',qr:['101','010','101']}));
+ assert.equal(elements['account-pairing'].hidden,false);assert.equal(elements['pairing-url'].textContent,'Address: http://192.168.0.10:8765/');
+ assert.equal(elements['pairing-code'].textContent,'Code: 042137');
+ pairing.onservicecallback(JSON.stringify({returnValue:true,state:'paired',token:'<bad>',username:'x'}));
+ assert.equal(accountStore.has('kick-session'),false,'Malformed sessions are ignored');
+ pairing.onservicecallback(JSON.stringify({returnValue:true,state:'paired',token,username:'viewer_one'}));
+ assert.ok(pairing.cancelled,'Pairing ends once the session arrives');
+ assert.deepEqual(JSON.parse(accountStore.get('kick-session')),{token,username:'viewer_one'});
+ assert.match(elements['account-status'].textContent,/Connected as viewer_one/);assert.equal(elements['account-logout'].hidden,false);
+ key(461);assert.equal(elements.home.hidden,false);assert.equal(document.activeElement,elements['account-button']);
+ // A connected live stream subscribes to watch time once it plays, and stops when playback ends.
+ const tracked={...live,channelId:668,livestreamId:9001};
+ submit('example');respond({live:tracked});
+ const watching=bridges.at(-1);assert.ok(watching.uri.endsWith('/watch'),'Watch time starts after the live stream plays');
+ assert.deepEqual(watching.payload,{token,channelId:668,livestreamId:9001,subscribe:true});
+ assert.equal(elements['watch-tracking'].textContent,'Watch time: connecting to Kick…');assert.equal(elements['watch-tracking'].hidden,false);
+ watching.onservicecallback(JSON.stringify({returnValue:true,state:'counting'}));
+ assert.equal(elements['watch-tracking'].textContent,'Counting watch time for viewer_one');
+ watching.onservicecallback(JSON.stringify({returnValue:true,state:'reconnecting'}));
+ assert.equal(elements['watch-tracking'].textContent,'Watch time: reconnecting to Kick…');
+ const before=bridges.length;node().handlers.playing();assert.equal(bridges.length,before,'Resumed playback keeps the same subscription');
+ click('watch-recordings');assert.ok(watching.cancelled,'Leaving the stream stops counting');assert.equal(elements['watch-tracking'].hidden,true);
+ click('live');qualityResponse();ready();const expiring=bridges.at(-1);assert.ok(expiring.uri.endsWith('/watch'));
+ expiring.onservicecallback(JSON.stringify({returnValue:true,state:'auth_failed'}));
+ assert.equal(elements['watch-tracking'].textContent,'Kick session expired. Connect again in Kick account.');assert.ok(expiring.cancelled);
+ click('watch-recordings');click('live');qualityResponse();ready();const backgrounded=bridges.at(-1);assert.ok(backgrounded.uri.endsWith('/watch'));
+ document.hidden=true;document.handlers.visibilitychange();assert.ok(backgrounded.cancelled,'A hidden app stops counting');document.hidden=false;document.handlers.visibilitychange();
+ click('back');
+ submit('other');respond({live});assert.equal(elements['watch-tracking'].textContent,'Watch time cannot be counted for this stream.');
+ assert.ok(!bridges.at(-1).uri.endsWith('/watch'),'No ids, no watch subscription');
+ click('back');
+ // Restart keeps the session; logout removes it.
+ boot(accountStorage,'ok','pt-BR');click('account-button');assert.match(elements['account-status'].textContent,/Conectado como viewer_one/);
+ click('account-logout');assert.equal(accountStore.has('kick-session'),false);assert.equal(elements['account-status'].textContent,'Não conectado. As lives tocam sem contar o tempo assistido.');
+ key(461);submit('example');respond({live:tracked});assert.ok(!bridges.at(-1).uri.endsWith('/watch'),'Signed-out playback never subscribes');
+ click('back');
+ // Manual token entry on the TV.
+ click('account-button');click('account-manual-open');assert.equal(elements['account-manual'].hidden,false);assert.equal(document.activeElement,elements['account-token']);
+ key(39);assert.equal(document.activeElement,elements['account-token'],'Left/right edit the token text');
+ elements['account-token'].value='session_token='+encodeURIComponent(token);click('account-token-save');
+ const manual=bridges.at(-1);assert.ok(manual.uri.endsWith('/session'));assert.equal(manual.payload.token,'session_token='+encodeURIComponent(token));
+ manual.onservicecallback(JSON.stringify({returnValue:false,errorCode:'auth_rejected',errorParams:{status:401},errorText:'x'}));
+ assert.equal(elements['account-error'].textContent,'A Kick não aceitou esta sessão (HTTP 401). Copie um session_token novo e tente de novo.');
+ click('account-token-save');bridges.at(-1).onservicecallback(JSON.stringify({returnValue:true,token,username:'viewer_one'}));
+ assert.equal(JSON.parse(accountStore.get('kick-session')).username,'viewer_one');assert.equal(elements['account-manual'].hidden,true);
+ // Pairing failures and expiry are reported; leaving the screen cancels pairing.
+ click('account-connect');bridges.at(-1).onservicecallback(JSON.stringify({returnValue:false,errorCode:'no_network',errorText:'x'}));
+ assert.equal(elements['account-error'].textContent,'A TV não tem endereço na rede local.');
+ click('account-connect');bridges.at(-1).onservicecallback(JSON.stringify({returnValue:true,state:'expired'}));
+ assert.match(elements['account-error'].textContent,/expirou/);
+ click('account-connect');const left=bridges.at(-1);click('account-back');assert.ok(left.cancelled,'Leaving the account screen closes the pairing page');
+ boot(accountStorage,'missing','en-US');click('account-button');click('account-connect');assert.match(elements['account-error'].textContent,/service/);
+ console.log('Kick account: passed (LAN pairing, manual token, watch-time subscription lifecycle, session expiry, logout).');
+}
 const i18n=require('./app/i18n.js');
 const baseKeys=Object.keys(i18n.strings.en).sort();
 const placeholders=text=>(text.match(/\{[a-z]+\}/g)||[]).sort();
@@ -910,7 +977,7 @@ async function testService() {
   const settle=async(condition)=>{const until=Date.now()+5000;while(!condition()&&Date.now()<until)await new Promise(r=>setImmediate(r));assert.ok(condition(),'Reply arrived');};
   const gzip=text=>require('node:zlib').gzipSync(Buffer.from(text,'utf8'));
   const serviceTimers=new Map();
-  const responseData={slug:'example',playback_url:live.url,livestream:{is_live:true,session_title:'Live'}};
+  const responseData={id:668,slug:'example',playback_url:live.url,livestream:{id:9001,is_live:true,session_title:'Live'}};
   const good={is_live:false,source:vod.url,session_title:'Public',duration:60000,thumbnail:{src:'https://files.kick.com/test.jpg'},video:{uuid:'fd0d9069-63ca-42b2-b7b9-4d23134506b1',is_private:false,status:'public'}};
   let recordings=[good,{...good,video:{is_private:true,status:'public'}},{...good,is_live:true},{...good,source:'https://evil.test/x.m3u8'},{...good,video:{is_private:false,status:'public',deleted_at:'now'}}];
   let playlist='#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=7000000,RESOLUTION=1920x1080,FRAME-RATE=60\n1080.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=18000000,RESOLUTION=3840x2160,FRAME-RATE=30\n4k.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=11000000,RESOLUTION=2560x1440,FRAME-RATE=60\n1440.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=90000000,RESOLUTION=7680x4320\n8k.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=200000\naudio.m3u8';
@@ -953,6 +1020,7 @@ async function testService() {
   assert.equal(replies[0].returnValue,true);assert.equal(replies[0].videos.length,1);
   assert.equal(replies[0].videos[0].thumbnail,'https://files.kick.com/test.jpg');
   assert.equal(replies[0].videos[0].duration,60);assert.equal(replies[0].live.url,live.url);
+  assert.equal(replies[0].live.channelId,668);assert.equal(replies[0].live.livestreamId,9001,'Numeric ids let the app count watch time');
   assert.equal(replies[0].videos[0].id,good.video.uuid);assert.equal(replies[0].videosError,null);
   replies=[];recordings=null;send({channel:'example'});await new Promise(r=>setImmediate(r));
   assert.equal(replies[0].videosError.errorCode,'videos_unavailable');assert.equal(replies[0].videos.length,0);

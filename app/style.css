@@ -243,8 +243,19 @@ footer > * { min-width: 0; max-width: 100%; }
 .jump-fields label { margin: 8px 0; }
 #jump-error { color: #ffb4b4; }
 
-#about { padding: 4vh 5vw; min-height: 100vh; }
-#about p { max-width: 70em; line-height: 1.5; }
+#about, #account { padding: 4vh 5vw; min-height: 100vh; }
+#about p, #account p { max-width: 70em; line-height: 1.5; }
+#account-warning { color: #ffd479; }
+#account-error { color: #ff8a80; }
+#account-pairing { display: flex; align-items: center; margin: 2vh 0; }
+#account-pairing[hidden], #account-manual[hidden] { display: none; }
+#pairing-qr { width: 256px; height: 256px; margin-right: 40px; flex-shrink: 0; background: #fff; border-radius: 8px; }
+#pairing-url, #pairing-code { font-size: 1.3em; font-weight: 700; color: #53fc18; word-break: break-all; }
+#account-manual { display: flex; flex-wrap: wrap; align-items: flex-end; margin: 2vh 0; }
+#account-manual label { width: 100%; margin-bottom: 8px; }
+#account-token { flex: 1; min-width: 0; margin-right: 16px; }
+.account-actions button { margin: 0 16px 16px 0; }
+#watch-tracking { color: #53fc18; margin: 0 0 8px; font-size: 22px; }
 #about button { margin: 12px 20px 12px 0; }
 
 /* App-only accessibility. No scaling transform: geometry and focus use the painted sizes. */

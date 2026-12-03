@@ -8,7 +8,7 @@
     "npm": ">=12.0.0"
   },
   "scripts": {
-    "test": "node test.cjs && node --expose-gc test-player-resources.cjs && node test-service-legacy.js && node test-service-resources.js && node test-build-deps.cjs",
+    "test": "node test.cjs && node --expose-gc test-player-resources.cjs && node test-service-legacy.js && node test-service-resources.js && node test-service-account.js && node test-build-deps.cjs",
     "start": "python3 -m http.server 8080 --bind 127.0.0.1 --directory app",
     "package": "ares-package app service --outdir dist",
     "test:browser": "node test-layout-audit.cjs && node test-browser.cjs"

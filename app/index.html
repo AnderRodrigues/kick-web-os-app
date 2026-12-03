@@ -54,13 +54,26 @@
     </section>
     </div>
     </div>
-    <footer><span id="footer-hints" data-i18n="footer_hints">↑ ↓ Select &nbsp; OK Confirm &nbsp; Back Return</span><div id="footer-actions"><button id="about-button" type="button" data-i18n="about_title">About</button><button id="accessibility-button" type="button" data-i18n="accessibility_title">Accessibility</button></div><small><span id="footer-note" data-i18n="footer_note">Unofficial Kick player · No chat</span> · <span id="app-version">v0.9.1</span></small></footer>
+    <footer><span id="footer-hints" data-i18n="footer_hints">↑ ↓ Select &nbsp; OK Confirm &nbsp; Back Return</span><div id="footer-actions"><button id="account-button" type="button" data-i18n="account_title">Kick account</button><button id="about-button" type="button" data-i18n="about_title">About</button><button id="accessibility-button" type="button" data-i18n="accessibility_title">Accessibility</button></div><small><span id="footer-note" data-i18n="footer_note">Unofficial Kick player · No chat</span> · <span id="app-version">v0.9.1</span></small></footer>
   </main>
   <section id="about" aria-labelledby="about-heading" hidden><h1 id="about-heading" data-i18n="about_title">About</h1>
     <p id="installed-version"></p>
     <p id="install-guide" data-i18n="install_guide">Install the IPK with webOS Dev Manager or Homebrew Channel. There is no in-app installation. Keeping the same app ID preserves local history.</p>
     <p id="checksum-guide" data-i18n="checksum_guide">Check the IPK against SHA256SUMS. The checksum verifies integrity; it is not an author signature. Keep the previous IPK to roll back.</p>
     <button id="about-back" type="button" data-i18n="back_home">Back to home</button>
+  </section>
+  <section id="account" aria-labelledby="account-heading" hidden><h1 id="account-heading" data-i18n="account_title">Kick account</h1>
+    <p id="account-status" role="status"></p>
+    <p id="account-about" data-i18n="account_about">When connected, watch time on live streams counts for your Kick account (for example, Kick Drops). Drops only count on participating channels.</p>
+    <p id="account-warning" data-i18n="account_warning">The session token gives full access to your account and stays only on this TV. To revoke it, disconnect and sign out on kick.com. Unofficial: Kick may change this.</p>
+    <div id="account-pairing" hidden>
+      <canvas id="pairing-qr" width="256" height="256" aria-hidden="true"></canvas>
+      <div class="pairing-text"><p id="pairing-steps" data-i18n="pairing_steps">On a phone or computer on the same network, scan the code or open the address. Paste the session_token cookie from kick.com and enter the code.</p>
+        <p id="pairing-url"></p><p id="pairing-code"></p></div>
+    </div>
+    <div id="account-manual" hidden><label id="account-token-label" for="account-token" data-i18n="account_token_label">session_token value</label><input id="account-token" type="text" maxlength="4096" autocomplete="off" autocapitalize="none" spellcheck="false"><button id="account-token-save" type="button" class="primary" data-i18n="save">Save</button></div>
+    <p id="account-error" role="alert"></p>
+    <div class="account-actions"><button id="account-connect" type="button" class="primary" data-i18n="account_connect">Connect with phone</button><button id="account-manual-open" type="button" data-i18n="account_manual">Type the token on the TV</button><button id="account-logout" type="button" data-i18n="account_logout">Disconnect</button><button id="account-back" type="button" data-i18n="back_home">Back to home</button></div>
   </section>
   <section id="catalog" aria-labelledby="catalog-heading" hidden>
     <div class="catalog-header">
@@ -92,6 +105,7 @@
     <p id="playback-status" role="status" aria-live="polite" aria-atomic="true"></p>
     <div id="playback-controls">
       <p id="video-title"></p>
+      <p id="watch-tracking" role="status" hidden></p>
       <p id="quality" data-i18n="quality_default">Highest available quality</p>
       <p id="quality-selection"></p><p id="quality-actual"></p>
       <div id="timeline">

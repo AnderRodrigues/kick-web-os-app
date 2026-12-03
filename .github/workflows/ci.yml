@@ -69,3 +69,4 @@ jobs:
       # No npm install: only built-in modules and a test double for webos-service.
       - run: node test-service-legacy.js
       - run: node test-service-resources.js
+      - run: node test-service-account.js

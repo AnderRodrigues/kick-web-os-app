@@ -46,6 +46,8 @@ if (typeof document !== 'undefined') (function () {
   var installedVersion = el('app-version').textContent.replace(/^v/, '');
   var current = null;
   var catalog = null;
+  // Kick account: { token, username } from pairing; live streams then count watch time for it.
+  var session = null, pairingBridge = null, trackingBridge = null, trackingItem = null;
   var screen = 'home';
   var request = null;
   var requestTimer;
@@ -130,6 +132,7 @@ if (typeof document !== 'undefined') (function () {
     updateTimeline();
     if (next.paused) saveWatched();
     if (transition && screen === 'watch' && next.phase !== 'idle') showControls();
+    if (next.phase === 'playing' && current && current.isLive && current.prepared && trackingItem !== current && !document.hidden) startTracking(current);
   }, progress: rememberVideo, refresh: refreshSource, cancelRefresh: cancelRequest, interact: function () { showControls(); el('toggle').focus(); } });
 
   function searchText(value) {
@@ -305,6 +308,159 @@ if (typeof document !== 'undefined') (function () {
     el('about-back').focus();
   }
   function closeAbout() { goHome(); el('about-button').focus(); }
+  function validSession(value) {
+    return value && typeof value.token === 'string' && /^[A-Za-z0-9|._~+\/=-]{20,512}$/.test(value.token) &&
+      typeof value.username === 'string' && value.username.length >= 1 && value.username.length <= 50 ? { token: value.token, username: value.username } : null;
+  }
+  function validId(value) {
+    return typeof value === 'number' && isFinite(value) && value > 0 && value <= 9007199254740991 && Math.floor(value) === value ? value : null;
+  }
+  // Long-lived service subscriptions (pairing, watch time). Replies keep arriving until cancelled.
+  function subscribe(method, payload, callback) {
+    var bridge;
+    try { bridge = new PalmServiceBridge(); } catch (e) { return null; }
+    bridge.onservicecallback = function (response) {
+      var data;
+      try {
+        if (typeof response !== 'string' || response.length > 65536) throw new Error('response size');
+        data = JSON.parse(response);
+        if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('response');
+      } catch (e) { data = { errorText: t('invalid_response') }; }
+      callback(bridge, data);
+    };
+    payload.subscribe = true;
+    try { bridge.call('luna://com.anderrodrigues.kick.service/' + method, JSON.stringify(payload)); } catch (e) { return null; }
+    return bridge;
+  }
+  function closeBridge(bridge) {
+    if (!bridge) return;
+    bridge.onservicecallback = function () {};
+    try { bridge.cancel(); } catch (e) { /* A closed bridge is already cancelled. */ }
+  }
+  function setTracking(text) {
+    if (el('watch-tracking').textContent !== text) el('watch-tracking').textContent = text;
+    el('watch-tracking').hidden = !text;
+  }
+  function stopTracking() {
+    closeBridge(trackingBridge); trackingBridge = null; trackingItem = null; setTracking('');
+  }
+  function startTracking(item) {
+    stopTracking();
+    if (!session || !item || !item.isLive || typeof PalmServiceBridge === 'undefined') return;
+    trackingItem = item;
+    if (!validId(item.channelId) || !validId(item.livestreamId)) { setTracking(t('tracking_unavailable')); return; }
+    var owner = session;
+    setTracking(t('tracking_starting'));
+    trackingBridge = subscribe('watch', { token: owner.token, channelId: item.channelId, livestreamId: item.livestreamId }, function (bridge, data) {
+      if (trackingBridge !== bridge) return;
+      if (data.returnValue && data.state === 'counting') setTracking(t('tracking_counting', { name: owner.username }));
+      else if (data.returnValue && data.state === 'reconnecting') setTracking(t('tracking_reconnecting'));
+      else if (data.returnValue && data.state === 'auth_failed') { closeBridge(bridge); trackingBridge = null; setTracking(t('tracking_auth_failed')); }
+      else if (!data.returnValue) { closeBridge(bridge); trackingBridge = null; setTracking(serviceError(data, 'tracking_failed')); }
+    });
+    if (!trackingBridge) setTracking(t('tracking_failed'));
+  }
+  function saveSession(value) {
+    session = value;
+    try {
+      if (value) localStorage.setItem('kick-session', JSON.stringify(value));
+      else if (typeof localStorage.removeItem === 'function') localStorage.removeItem('kick-session');
+      else localStorage.setItem('kick-session', '');
+    } catch (e) { /* The in-memory session still changes until the app closes. */ }
+  }
+  function drawPairingCode(rows) {
+    var canvas = el('pairing-qr'), context = canvas && typeof canvas.getContext === 'function' ? canvas.getContext('2d') : null;
+    canvas.hidden = !context || !Array.isArray(rows) || !rows.length || rows.length > 177;
+    if (canvas.hidden) return;
+    // Four modules of quiet zone on each side keep the code readable by phone cameras.
+    var size = rows.length + 8, scale = Math.floor(256 / size), offset = Math.floor((256 - scale * size) / 2) + 4 * scale;
+    context.fillStyle = '#ffffff'; context.fillRect(0, 0, 256, 256);
+    context.fillStyle = '#000000';
+    for (var r = 0; r < rows.length; r++) for (var c = 0; c < rows.length; c++) {
+      if (String(rows[r]).charAt(c) === '1') context.fillRect(offset + c * scale, offset + r * scale, scale, scale);
+    }
+  }
+  function stopPairing() {
+    closeBridge(pairingBridge); pairingBridge = null;
+    el('account-pairing').hidden = true;
+  }
+  function renderAccount() {
+    el('account-status').textContent = session ? t('account_connected', { name: session.username }) : t('account_disconnected');
+    el('account-logout').hidden = !session;
+  }
+  function accountControls() {
+    return (el('account-manual').hidden ? [] : [el('account-token'), el('account-token-save')])
+      .concat([el('account-connect'), el('account-manual-open'), el('account-logout'), el('account-back')])
+      .filter(function (control) { return !control.hidden && !control.disabled; });
+  }
+  function openAccount() {
+    setScreen('account');
+    el('account-error').textContent = '';
+    el('account-manual').hidden = true; el('account-token').value = '';
+    renderAccount();
+    el('account-connect').focus();
+  }
+  function closeAccount() { goHome(); el('account-button').focus(); }
+  function startPairing() {
+    stopPairing();
+    el('account-error').textContent = '';
+    if (typeof PalmServiceBridge === 'undefined') { el('account-error').textContent = t('needs_service'); return; }
+    el('account-status').textContent = t('pairing_starting');
+    pairingBridge = subscribe('pairing', { lang: t.language === 'pt' ? 'pt' : 'en' }, function (bridge, data) {
+      if (pairingBridge !== bridge || screen !== 'account') return;
+      if (data.returnValue && data.state === 'ready' && typeof data.url === 'string' && /^http:\/\/[0-9.]{7,15}:\d{1,5}\/$/.test(data.url) &&
+        typeof data.code === 'string' && /^\d{6}$/.test(data.code)) {
+        renderAccount();
+        el('pairing-url').textContent = t('pairing_url', { url: data.url });
+        el('pairing-code').textContent = t('pairing_code', { code: data.code });
+        drawPairingCode(data.qr);
+        el('account-pairing').hidden = false;
+      } else if (data.returnValue && data.state === 'paired' && validSession({ token: data.token, username: data.username })) {
+        stopPairing();
+        saveSession(validSession({ token: data.token, username: data.username }));
+        renderAccount();
+        el('account-error').textContent = '';
+        el('account-back').focus();
+      } else if (data.returnValue && (data.state === 'expired' || data.state === 'locked')) {
+        stopPairing(); renderAccount();
+        el('account-error').textContent = t(data.state === 'expired' ? 'pairing_expired' : 'pairing_locked');
+        el('account-connect').focus();
+      } else if (!data.returnValue) {
+        stopPairing(); renderAccount();
+        el('account-error').textContent = serviceError(data, 'pairing_failed');
+        el('account-connect').focus();
+      }
+    });
+    if (!pairingBridge) { renderAccount(); el('account-error').textContent = t('service_unavailable'); }
+  }
+  function saveManualToken() {
+    var value = String(el('account-token').value || '');
+    if (!value.trim()) { el('account-token').focus(); return; }
+    if (typeof PalmServiceBridge === 'undefined') { el('account-error').textContent = t('needs_service'); return; }
+    el('account-error').textContent = '';
+    el('account-status').textContent = t('account_checking');
+    el('account-token-save').disabled = true;
+    callService('session', { token: value }, function (data) {
+      el('account-token-save').disabled = false;
+      if (screen !== 'account') return;
+      var checked = data.returnValue && validSession({ token: data.token, username: data.username });
+      if (checked) {
+        saveSession(checked);
+        el('account-manual').hidden = true; el('account-token').value = '';
+        renderAccount(); el('account-back').focus();
+      } else {
+        renderAccount();
+        el('account-error').textContent = serviceError(data, 'svc_invalid_token');
+        el('account-token').focus();
+      }
+    });
+  }
+  function logout() {
+    stopPairing(); stopTracking(); saveSession(null);
+    renderAccount();
+    el('account-error').textContent = t('account_logged_out');
+    el('account-connect').focus();
+  }
   function applyAccessibility(save) {
     document.documentElement.setAttribute('data-text-size', accessibility.size);
     document.documentElement.setAttribute('data-contrast', accessibility.contrast ? 'high' : 'normal');
@@ -534,7 +690,8 @@ if (typeof document !== 'undefined') (function () {
     closeAccessibility(false); closeJump(false); closeSearch(false, false); closeKickSearch(false); closeQuality(); closeFavoriteMove(false); closeResume(false); cancelContinue();
     screen = name;
     cancelHomeLayout(); cancelCatalogLayout();
-    ['home', 'catalog', 'watch', 'about'].forEach(function (id) { el(id).hidden = id !== name; });
+    if (name !== 'account') { stopPairing(); el('account-token-save').disabled = false; }
+    ['home', 'catalog', 'watch', 'about', 'account'].forEach(function (id) { el(id).hidden = id !== name; });
     window.scrollTo(0, 0);
     if (name === 'home') { renderContinue(); refreshRecentStatus(); fitHome(); } else cancelRecentStatus();
   }
@@ -550,6 +707,7 @@ if (typeof document !== 'undefined') (function () {
     clearTimeout(controlsTimer);
     preparing = false;
     el('toggle').disabled = false; el('quality-button').disabled = true; closeJump(false); closeQuality();
+    stopTracking();
     player.stop();
   }
   function goHome() {
@@ -1053,6 +1211,15 @@ if (typeof document !== 'undefined') (function () {
   }
   el('resume-choice').hidden = true;
   closeAccessibility(false);
+  el('account-button').addEventListener('click', openAccount);
+  el('account-back').addEventListener('click', closeAccount);
+  el('account-connect').addEventListener('click', startPairing);
+  el('account-manual-open').addEventListener('click', function () {
+    stopPairing(); renderAccount(); el('account-error').textContent = '';
+    el('account-manual').hidden = false; el('account-token').focus();
+  });
+  el('account-token-save').addEventListener('click', saveManualToken);
+  el('account-logout').addEventListener('click', logout);
   el('accessibility-button').addEventListener('click', function () { accessibilityOpen = true; el('accessibility-dialog').hidden = false; el('text-size').focus(); });
   el('text-size').addEventListener('click', function () { accessibility.size = accessibility.size === 'large' ? 'normal' : 'large'; applyAccessibility(true); });
   el('high-contrast').addEventListener('click', function () { accessibility.contrast = !accessibility.contrast; applyAccessibility(true); });
@@ -1146,6 +1313,7 @@ if (typeof document !== 'undefined') (function () {
       cancelHomeLayout(); cancelCatalogLayout();
       cancelRecentStatus(); cancelContinue(); closeAccessibility(false); closeJump(false); closeSearch(false, false); closeKickSearch(false); closeQuality(); closeFavoriteMove(false); closeResume(false);
       keyboardVisible = false;
+      stopTracking(); stopPairing();
       var interrupted = !!request;
       cancelRequest();
       preparing = false;
@@ -1158,9 +1326,10 @@ if (typeof document !== 'undefined') (function () {
       }
     } else if (current) { showControls(); el('toggle').focus(); }
     else if (screen === 'home') { renderContinue(); refreshRecentStatus(); }
+    else if (screen === 'account') { renderAccount(); el('account-connect').focus(); }
     else if (screen === 'catalog') { fitCatalog(); (videoButtons[0] || el('catalog-back')).focus(); }
   });
-  window.addEventListener('pagehide', function () { cancelContinue(); closeAccessibility(false); closeJump(false); closeSearch(false, false); closeKickSearch(false); closeQuality(); closeFavoriteMove(false); closeResume(false); cancelRecentStatus(); cancelRequest(); player.suspend(); cancelHomeLayout(); cancelCatalogLayout(); });
+  window.addEventListener('pagehide', function () { cancelContinue(); closeAccessibility(false); closeJump(false); closeSearch(false, false); closeKickSearch(false); closeQuality(); closeFavoriteMove(false); closeResume(false); cancelRecentStatus(); cancelRequest(); stopTracking(); stopPairing(); player.suspend(); cancelHomeLayout(); cancelCatalogLayout(); });
   window.addEventListener('resize', function () { fitHome(); fitCatalog(); fitKickResults(); });
   window.addEventListener('offline', function () { if (screen === 'watch') player.offline(); });
   window.addEventListener('online', function () { if (screen === 'watch' && !document.hidden) player.online(); if (screen === 'home' && !document.hidden) { renderContinue(); refreshRecentStatus(); } });
@@ -1261,6 +1430,7 @@ if (typeof document !== 'undefined') (function () {
       if (screen === 'watch') showCatalog();
       else if (screen === 'catalog') goHome();
       else if (screen === 'about') closeAbout();
+      else if (screen === 'account') closeAccount();
       else if (typeof webOSSystem !== 'undefined') webOSSystem.platformBack();
       return;
     }
@@ -1286,11 +1456,11 @@ if (typeof document !== 'undefined') (function () {
     }
     var controls = screen === 'home' ? [input, el('favorite-channel'), el('play'), el('recordings'), el('kick-search-open'), el('find-saved')].concat(recentControls,
       el('recent-pages').hidden ? [] : [el('recent-previous'), el('recent-next')], favoriteControls, el('favorite-pages').hidden ? [] : [el('favorite-previous'), el('favorite-next')], continueControls,
-      el('continue-pages').hidden ? [] : [el('continue-previous'), el('continue-next')], [el('about-button'), el('accessibility-button')]) :
+      el('continue-pages').hidden ? [] : [el('continue-previous'), el('continue-next')], [el('account-button'), el('about-button'), el('accessibility-button')]) :
       screen === 'catalog' ? [el('catalog-search')].concat(el('live').hidden ? [] : [el('live')], videoButtons,
         el('catalog-retry').hidden ? [] : [el('catalog-retry')],
         el('pages').hidden ? [] : [el('previous-page'), el('next-page')].filter(function (b) { return !b.disabled; }), [el('catalog-back'), el('catalog-favorite')]) :
-      screen === 'about' ? [el('about-back')] : (current && current.isLive ? [] : [el('seek'), el('jump-time')]).concat([el('toggle'), el('reconnect'), el('quality-button'), el('watch-recordings'), el('back')]);
+      screen === 'about' ? [el('about-back')] : screen === 'account' ? accountControls() : (current && current.isLive ? [] : [el('seek'), el('jump-time')]).concat([el('toggle'), el('reconnect'), el('quality-button'), el('watch-recordings'), el('back')]);
     controls = controls.filter(function (control) { return !control.disabled; });
     var index = controls.indexOf(event.target);
     if (screen === 'home' && (key === 37 || key === 39)) {
@@ -1314,7 +1484,7 @@ if (typeof document !== 'undefined') (function () {
         event.preventDefault(); var group = [recentControls, favoriteControls, continueControls][p], stride = p === 2 ? 2 : 3;
         (key === 38 ? group[Math.max(0, group.length - stride)] || el('recordings') : el('about-button')).focus(); return;
       }
-      if (key === 38 && (event.target === el('about-button') || event.target === el('accessibility-button'))) {
+      if (key === 38 && (event.target === el('account-button') || event.target === el('about-button') || event.target === el('accessibility-button'))) {
         event.preventDefault();
         var bottom = favoriteControls.length ? favoriteControls[favoriteControls.length - 3] : recentControls.length ? recentControls[recentControls.length - 3] : continueControls[continueControls.length - 2];
         (bottom || el('recordings')).focus(); return;
@@ -1354,7 +1524,7 @@ if (typeof document !== 'undefined') (function () {
       target.focus(); target.scrollIntoView({ block: 'nearest' }); return;
     }
     if (key >= 37 && key <= 40) {
-      if (event.target === input && (key === 37 || key === 39)) return;
+      if ((event.target === input || event.target === el('account-token')) && (key === 37 || key === 39)) return;
       event.preventDefault();
       var next = index < 0 ? 0 : Math.max(0, Math.min(controls.length - 1, index + (key === 37 || key === 38 ? -1 : 1)));
       if (!controls[next]) return;
@@ -1395,6 +1565,7 @@ if (typeof document !== 'undefined') (function () {
   } catch (e) { /* Ignore corrupt or unavailable favorite storage. */ }
   try { var savedQuality = localStorage.getItem('kick-quality-preference'); if (/^(?:auto|[1-9][0-9]{0,3})$/.test(savedQuality) && (savedQuality === 'auto' || +savedQuality <= 2160)) qualityPreference = savedQuality; } catch (e) { /* Auto default. */ }
   try { var rawAccessibility = localStorage.getItem('kick-accessibility') || ''; if (rawAccessibility.length <= 256) { var savedAccessibility = JSON.parse(rawAccessibility); if (savedAccessibility && (savedAccessibility.size === 'normal' || savedAccessibility.size === 'large') && typeof savedAccessibility.contrast === 'boolean') accessibility = { size: savedAccessibility.size, contrast: savedAccessibility.contrast }; } } catch (e) { /* Use readable defaults. */ }
+  try { var rawSession = localStorage.getItem('kick-session') || ''; if (rawSession.length <= 1024) session = validSession(JSON.parse(rawSession)); } catch (e) { /* Not connected. */ }
   applyAccessibility(false);
   input.value = recents[0] || '';
   renderRecents(); renderFavorites();
